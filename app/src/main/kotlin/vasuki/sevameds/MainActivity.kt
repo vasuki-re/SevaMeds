@@ -4,7 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,11 +25,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -45,76 +50,35 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.launch
+import vasuki.sevameds.model.CustodyStage
+import vasuki.sevameds.model.ManufacturerBatch
+import vasuki.sevameds.model.MedicineOffer
 import vasuki.sevameds.model.OrganisationAccount
+import vasuki.sevameds.model.SupplyOrder
 import vasuki.sevameds.model.UserRole
 import vasuki.sevameds.ui.auth.AuthPortalScreen
 import vasuki.sevameds.ui.auth.AuthViewModel
 import vasuki.sevameds.ui.auth.ManufacturerLoginScreen
 import vasuki.sevameds.ui.auth.NgoLoginScreen
+import vasuki.sevameds.ui.custody.CustodyAuditDialog
+import vasuki.sevameds.ui.custody.PhotoCaptureSheet
+import vasuki.sevameds.ui.custody.SupplyOrderCard
+import vasuki.sevameds.ui.supply.SupplyViewModel
 import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
 import vasuki.sevameds.ui.theme.SevamedsTheme
-
-private data class MedicineOffer(
-    val id: String,
-    val name: String,
-    val strength: String,
-    val form: String,
-    val quantity: Int,
-    val expiry: String,
-    val daysLeft: Int,
-    val location: String,
-    val supplier: String,
-    val status: String = "Available"
-)
-
-private data class SevaRequest(
-    val medicine: String,
-    val quantity: Int,
-    val ngo: String,
-    val status: String,
-    val delivery: String
-)
-
-private data class ManufacturerBatch(
-    val medicine: String,
-    val quantity: Int,
-    val expiry: String,
-    val daysLeft: Int,
-    val requests: Int,
-    val status: String
-)
-
-private val sampleOffers = listOf(
-    MedicineOffer("amox", "Amoxicillin", "500 mg", "Capsules", 120, "18 Dec 2026", 13, "Bengaluru", "Kaveri Pharma"),
-    MedicineOffer("ors", "ORS Sachets", "21 g", "Powder", 250, "20 Dec 2026", 15, "Mysuru", "Asha Healthworks"),
-    MedicineOffer("paracetamol", "Paracetamol", "650 mg", "Tablets", 80, "16 Dec 2026", 11, "Bengaluru", "Janani Labs", "Requested")
-)
-
-private val sampleRequests = listOf(
-    SevaRequest("Amoxicillin 500 mg", 60, "Sahara Community Clinic", "Awaiting pickup", "Partner courier assigned"),
-    SevaRequest("ORS Sachets", 100, "Mysuru Relief Network", "Delivered", "Delivered 02 Dec 2026"),
-    SevaRequest("Paracetamol 650 mg", 40, "Hope Children's Trust", "Under review", "Courier not assigned")
-)
-
-private val sampleBatches = listOf(
-    ManufacturerBatch("Amoxicillin 500 mg", 120, "18 Dec 2026", 13, 2, "Open to requests"),
-    ManufacturerBatch("ORS Sachets", 250, "20 Dec 2026", 15, 4, "Open to requests"),
-    ManufacturerBatch("Azithromycin 250 mg", 60, "28 Dec 2026", 23, 0, "Needs verification")
-)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -129,7 +93,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SevaMedsApp(authViewModel: AuthViewModel = viewModel()) {
+private fun SevaMedsApp(
+    authViewModel: AuthViewModel = viewModel(),
+    supplyViewModel: SupplyViewModel = viewModel()
+) {
     val authState by authViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val session = authState.session
@@ -178,6 +145,7 @@ private fun SevaMedsApp(authViewModel: AuthViewModel = viewModel()) {
 
     AuthenticatedApp(
         account = session.account,
+        supplyViewModel = supplyViewModel,
         snackbarHostState = snackbarHostState,
         onSignOut = authViewModel::signOut
     )
@@ -186,19 +154,46 @@ private fun SevaMedsApp(authViewModel: AuthViewModel = viewModel()) {
 @Composable
 private fun AuthenticatedApp(
     account: OrganisationAccount,
+    supplyViewModel: SupplyViewModel,
     snackbarHostState: SnackbarHostState,
     onSignOut: () -> Unit
 ) {
     var selectedTab by rememberSaveable(account.id) { mutableStateOf(0) }
-    var offers by remember { mutableStateOf(sampleOffers) }
+    val offers by supplyViewModel.offers.collectAsStateWithLifecycle()
+    val batches by supplyViewModel.batches.collectAsStateWithLifecycle()
+    val allOrders by supplyViewModel.orders.collectAsStateWithLifecycle()
+    val captureSheetState by supplyViewModel.captureSheetState.collectAsStateWithLifecycle()
+    val auditOrder by supplyViewModel.auditOrder.collectAsStateWithLifecycle()
+    val supplyStatus by supplyViewModel.statusMessage.collectAsStateWithLifecycle()
+
     var showListDialog by rememberSaveable { mutableStateOf(false) }
     var showHelpDialog by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val role = account.role
 
-    fun requestOffer(offer: MedicineOffer) {
-        offers = offers.map { item -> if (item.id == offer.id) item.copy(status = "Requested") else item }
-        scope.launch { snackbarHostState.showSnackbar("Request sent to ${offer.supplier}") }
+    LaunchedEffect(supplyStatus) {
+        val message = supplyStatus ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        supplyViewModel.clearStatusMessage()
+    }
+
+    val partnerOrders = remember(allOrders, account.name, role) {
+        allOrders.filter { order ->
+            if (role == UserRole.NGO) {
+                order.ngoName.equals(account.name, ignoreCase = true)
+            } else {
+                order.manufacturerName.equals(account.name, ignoreCase = true)
+            }
+        }
+    }
+
+    val pendingPhotoCount = remember(partnerOrders, role) {
+        partnerOrders.count { order ->
+            if (role == UserRole.MANUFACTURER) {
+                order.stage == CustodyStage.DISPATCH_PROOF_PENDING
+            } else {
+                order.stage == CustodyStage.IN_TRANSIT_VERIFIED
+            }
+        }
     }
 
     val secondTabLabel = if (role == UserRole.NGO) "Offers" else "Inventory"
@@ -212,7 +207,22 @@ private fun AuthenticatedApp(
                     NavigationBarItem(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
-                        icon = { Text(if (index == 0) "⌂" else if (index == 1) "＋" else if (index == 2) "✓" else "●", fontSize = 20.sp) },
+                        icon = {
+                            if (index == 2 && pendingPhotoCount > 0) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge { Text(pendingPhotoCount.toString()) }
+                                    }
+                                ) {
+                                    Text("✓", fontSize = 20.sp)
+                                }
+                            } else {
+                                Text(
+                                    if (index == 0) "⌂" else if (index == 1) "＋" else if (index == 2) "✓" else "●",
+                                    fontSize = 20.sp
+                                )
+                            }
+                        },
                         label = { Text(label) }
                     )
                 }
@@ -225,16 +235,26 @@ private fun AuthenticatedApp(
                 0 -> HomeScreen(
                     account = account,
                     offers = offers,
-                    onRequest = ::requestOffer,
+                    batches = batches,
+                    pendingPhotoCount = pendingPhotoCount,
+                    onRequest = { offer -> supplyViewModel.requestOffer(offer, account) },
                     onBrowseOffers = { selectedTab = 1 },
-                    onListBatch = { showListDialog = true }
+                    onListBatch = { showListDialog = true },
+                    onOpenPendingVerification = { selectedTab = 2 }
                 )
                 1 -> if (role == UserRole.NGO) {
-                    OffersScreen(offers, ::requestOffer)
+                    OffersScreen(offers) { offer -> supplyViewModel.requestOffer(offer, account) }
                 } else {
-                    InventoryScreen { showListDialog = true }
+                    InventoryScreen(batches) { showListDialog = true }
                 }
-                2 -> RequestsScreen(role)
+                2 -> RequestsScreen(
+                    role = role,
+                    orders = partnerOrders,
+                    loadBitmap = supplyViewModel::loadPreviewBitmap,
+                    onCaptureDispatch = supplyViewModel::openDispatchCapture,
+                    onCaptureReceipt = supplyViewModel::openReceiptCapture,
+                    onInspectAudit = supplyViewModel::openAuditDialog
+                )
                 else -> AccountScreen(account = account, onSignOut = onSignOut)
             }
         }
@@ -243,9 +263,16 @@ private fun AuthenticatedApp(
     if (showListDialog) {
         ListBatchDialog(
             onDismiss = { showListDialog = false },
-            onSaved = {
+            onSaved = { medicine, strength, form, quantity, expiry ->
                 showListDialog = false
-                scope.launch { snackbarHostState.showSnackbar("Batch submitted for verification") }
+                supplyViewModel.submitBatch(
+                    medicine = medicine,
+                    strength = strength,
+                    form = form,
+                    quantity = quantity,
+                    expiry = expiry,
+                    account = account
+                )
             }
         )
     }
@@ -253,15 +280,39 @@ private fun AuthenticatedApp(
     if (showHelpDialog) {
         AlertDialog(
             onDismissRequest = { showHelpDialog = false },
-            title = { Text("SevaMeds safety rules") },
+            title = { Text("SevaMeds chain-of-custody safety") },
             text = {
-                Text("Only sealed packs within 1-14 days before expiry are eligible for review. Courier pickup is assigned only after batch verification.")
+                Text(
+                    "Only sealed packs within 1–14 days before expiry are eligible. To prevent black-market diversion, manufacturers click a live dispatch photo before courier pickup, and NGOs click and upload a live receipt photo upon delivery."
+                )
             },
             confirmButton = {
                 TextButton(onClick = { showHelpDialog = false }) {
                     Text("Close")
                 }
             }
+        )
+    }
+
+    captureSheetState?.let { sheetState ->
+        PhotoCaptureSheet(
+            state = sheetState,
+            createDestinationUri = supplyViewModel::createCameraDestinationUri,
+            loadBitmap = supplyViewModel::loadPreviewBitmap,
+            onPhotoResult = supplyViewModel::onPhotoCaptured,
+            onCameraLaunchFailed = supplyViewModel::onCameraLaunchFailed,
+            onMatchesDispatchChanged = supplyViewModel::onMatchesDispatchChanged,
+            onNotesChanged = supplyViewModel::onNotesChanged,
+            onSubmit = { supplyViewModel.submitActiveProof(account) },
+            onDismiss = supplyViewModel::dismissCaptureSheet
+        )
+    }
+
+    auditOrder?.let { order ->
+        CustodyAuditDialog(
+            order = order,
+            loadBitmap = supplyViewModel::loadPreviewBitmap,
+            onDismiss = supplyViewModel::dismissAuditDialog
         )
     }
 }
@@ -302,9 +353,12 @@ private fun AppHeader(account: OrganisationAccount, onShowHelp: () -> Unit) {
 private fun HomeScreen(
     account: OrganisationAccount,
     offers: List<MedicineOffer>,
+    batches: List<ManufacturerBatch>,
+    pendingPhotoCount: Int,
     onRequest: (MedicineOffer) -> Unit,
     onBrowseOffers: () -> Unit,
-    onListBatch: () -> Unit
+    onListBatch: () -> Unit,
+    onOpenPendingVerification: () -> Unit
 ) {
     val role = account.role
     val palette = SevaMedsThemeTokens.palette
@@ -320,12 +374,76 @@ private fun HomeScreen(
             Text(if (role == UserRole.NGO) "Find safe, verified medicine for the people you serve." else "Give every eligible batch a useful next chapter.", style = MaterialTheme.typography.bodyLarge, color = palette.mutedText)
         }
         item { HeroCard(role, onBrowseOffers, onListBatch) }
+        if (pendingPhotoCount > 0) {
+            item {
+                PendingCustodyBanner(
+                    role = role,
+                    pendingCount = pendingPhotoCount,
+                    onClick = onOpenPendingVerification
+                )
+            }
+        }
         item { ImpactRow(role) }
         item { Text(if (role == UserRole.NGO) "Near you" else "Your active listings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground) }
         if (role == UserRole.NGO) {
             items(offers.take(2), key = { offer -> offer.id }) { offer -> OfferCard(offer, { onRequest(offer) }) }
         } else {
-            items(sampleBatches.take(2), key = { it.medicine }) { BatchCard(it) }
+            items(batches.take(2), key = { batch -> batch.id }) { batch -> BatchCard(batch) }
+        }
+    }
+}
+
+@Composable
+private fun PendingCustodyBanner(
+    role: UserRole,
+    pendingCount: Int,
+    onClick: () -> Unit
+) {
+    val palette = SevaMedsThemeTokens.palette
+    val accent = if (role == UserRole.NGO) palette.ngoAccent else palette.manufacturerAccent
+    val container = if (role == UserRole.NGO) palette.ngoContainer else palette.manufacturerContainer
+
+    Surface(
+        color = container,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_camera),
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = if (role == UserRole.MANUFACTURER) {
+                        "$pendingCount dispatch ${if (pendingCount == 1) "photo" else "photos"} needed"
+                    } else {
+                        "$pendingCount delivery awaiting receipt photo"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (role == UserRole.MANUFACTURER) {
+                        "Tap to click sealed carton photos before courier pickup"
+                    } else {
+                        "Tap to click and upload arrival photo proof"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.mutedText
+                )
+            }
+            Text("Review", color = accent, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -355,7 +473,7 @@ private fun ImpactRow(role: UserRole) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ImpactMetric(if (role == UserRole.NGO) "24" else "3", if (role == UserRole.NGO) "open offers" else "active batches", Modifier.weight(1f))
         ImpactMetric(if (role == UserRole.NGO) "860" else "410", "packs redirected", Modifier.weight(1f))
-        ImpactMetric("6.2 kg", "waste avoided", Modifier.weight(1f))
+        ImpactMetric("100%", "photo verified", Modifier.weight(1f))
     }
 }
 
@@ -417,6 +535,7 @@ private fun OfferCard(offer: MedicineOffer, onRequest: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DetailPill("${offer.quantity} packs")
                 DetailPill(offer.location)
+                DetailPill(offer.batchCode)
             }
             Spacer(Modifier.height(14.dp))
             Text("Expires ${offer.expiry}", color = MaterialTheme.colorScheme.onSurface)
@@ -443,7 +562,7 @@ private fun StatusPill(text: String, color: Color) {
 }
 
 @Composable
-private fun InventoryScreen(onListBatch: () -> Unit) {
+private fun InventoryScreen(batches: List<ManufacturerBatch>, onListBatch: () -> Unit) {
     val palette = SevaMedsThemeTokens.palette
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
@@ -455,7 +574,7 @@ private fun InventoryScreen(onListBatch: () -> Unit) {
                 Button(onListBatch, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) { Text("Add") }
             }
         }
-        items(sampleBatches, key = { it.medicine }) { BatchCard(it) }
+        items(batches, key = { it.id }) { BatchCard(it) }
     }
 }
 
@@ -475,38 +594,106 @@ private fun BatchCard(batch: ManufacturerBatch) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DetailPill("${batch.daysLeft} days left")
                 DetailPill("${batch.requests} requests")
+                DetailPill(batch.batchCode)
             }
         }
     }
 }
 
 @Composable
-private fun RequestsScreen(role: UserRole) {
+private fun RequestsScreen(
+    role: UserRole,
+    orders: List<SupplyOrder>,
+    loadBitmap: suspend (String?) -> android.graphics.Bitmap?,
+    onCaptureDispatch: (SupplyOrder) -> Unit,
+    onCaptureReceipt: (SupplyOrder) -> Unit,
+    onInspectAudit: (SupplyOrder) -> Unit
+) {
     val palette = SevaMedsThemeTokens.palette
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            Text(if (role == UserRole.NGO) "My requests" else "Partner requests", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-            Spacer(Modifier.height(4.dp))
-            Text("Track every handoff without handling delivery yourself.", color = palette.mutedText)
+    var filter by rememberSaveable { mutableStateOf("All") }
+
+    val filteredOrders = orders.filter { order ->
+        when (filter) {
+            "Action needed" -> if (role == UserRole.MANUFACTURER) {
+                order.stage == CustodyStage.DISPATCH_PROOF_PENDING
+            } else {
+                order.stage == CustodyStage.IN_TRANSIT_VERIFIED
+            }
+            "Verified" -> order.stage == CustodyStage.DELIVERY_VERIFIED
+            else -> true
         }
-        items(sampleRequests, key = { it.medicine }) { RequestCard(it) }
+    }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text(
+                text = if (role == UserRole.NGO) "My supply custody" else "Dispatch & custody queue",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = if (role == UserRole.MANUFACTURER) {
+                    "Click a live dispatch photo before courier pickup to lock anti-diversion proof."
+                } else {
+                    "Compare the parcel and click & upload a live receipt photo on arrival."
+                },
+                color = palette.mutedText
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("All", "Action needed", "Verified").forEach { option ->
+                    FilterChip(
+                        selected = filter == option,
+                        onClick = { filter = option },
+                        label = { Text(option) }
+                    )
+                }
+            }
+        }
+        if (filteredOrders.isEmpty()) {
+            item { EmptyOrdersState(filter) }
+        } else {
+            items(filteredOrders, key = { it.id }) { order ->
+                SupplyOrderCard(
+                    order = order,
+                    viewerRole = role,
+                    loadBitmap = loadBitmap,
+                    onCaptureDispatch = { onCaptureDispatch(order) },
+                    onCaptureReceipt = { onCaptureReceipt(order) },
+                    onInspectAudit = { onInspectAudit(order) }
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun RequestCard(request: SevaRequest) {
+private fun EmptyOrdersState(filter: String) {
     val palette = SevaMedsThemeTokens.palette
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(22.dp)) {
-        Column(Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    Text(request.medicine, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    Text("${request.quantity} packs · ${request.ngo}", color = palette.mutedText, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                StatusPill(request.status, if (request.status == "Delivered") palette.ngoAccent else palette.warning)
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(request.delivery, color = MaterialTheme.colorScheme.onSurface)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "No $filter orders",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Switch filters or create a supply request to start photo verification.",
+                color = palette.mutedText
+            )
         }
     }
 }
@@ -531,6 +718,7 @@ private fun AccountScreen(account: OrganisationAccount, onSignOut: () -> Unit) {
         }
         item { SettingRow("Verification status", "Verified") }
         item { SettingRow("Delivery partner", "SwiftRoute Logistics") }
+        item { SettingRow("Custody security", "Dual live-photo + SHA-256") }
         item { SettingRow("Safety standard", "Sealed packs only") }
         item {
             Spacer(Modifier.height(8.dp))
@@ -569,23 +757,39 @@ private fun EmptyState() {
 }
 
 @Composable
-private fun ListBatchDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
+private fun ListBatchDialog(
+    onDismiss: () -> Unit,
+    onSaved: (String, String, String, Int, String) -> Unit
+) {
     val palette = SevaMedsThemeTokens.palette
     var medicine by rememberSaveable { mutableStateOf("") }
+    var strength by rememberSaveable { mutableStateOf("") }
+    var form by rememberSaveable { mutableStateOf("") }
     var quantity by rememberSaveable { mutableStateOf("") }
     var expiry by rememberSaveable { mutableStateOf("18 Dec 2026") }
+    val parsedQty = quantity.trim().toIntOrNull() ?: 0
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("List a near-expiry batch") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Eligible window: 1–14 days before expiry. A verification check follows submission.", color = palette.mutedText)
+                Text("Eligible window: 1–14 days before expiry. Dispatch photo proof is required on pickup.", color = palette.mutedText)
                 OutlinedTextField(medicine, { medicine = it }, label = { Text("Medicine name") }, singleLine = true)
+                OutlinedTextField(strength, { strength = it }, label = { Text("Strength (e.g. 500 mg)") }, singleLine = true)
+                OutlinedTextField(form, { form = it }, label = { Text("Form (e.g. Capsules)") }, singleLine = true)
                 OutlinedTextField(quantity, { quantity = it }, label = { Text("Pack quantity") }, singleLine = true)
                 OutlinedTextField(expiry, { expiry = it }, label = { Text("Expiry date") }, singleLine = true)
             }
         },
-        confirmButton = { Button(onSaved, enabled = medicine.isNotBlank() && quantity.isNotBlank()) { Text("Submit for review") } },
+        confirmButton = {
+            Button(
+                onClick = { onSaved(medicine, strength, form, parsedQty, expiry) },
+                enabled = medicine.isNotBlank() && parsedQty > 0 && expiry.isNotBlank()
+            ) {
+                Text("Submit for review")
+            }
+        },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } }
     )
 }
