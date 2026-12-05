@@ -4,54 +4,465 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import vasuki.sevameds.ui.theme.ComposeEmptyActivityTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import vasuki.sevameds.ui.theme.SevaMedsColors
+import vasuki.sevameds.ui.theme.SevamedsTheme
+
+private enum class UserRole(val label: String) {
+    NGO("NGO partner"),
+    MANUFACTURER("Manufacturer")
+}
+private data class MedicineOffer(
+    val id: String,
+    val name: String,
+    val strength: String,
+    val form: String,
+    val quantity: Int,
+    val expiry: String,
+    val daysLeft: Int,
+    val location: String,
+    val supplier: String,
+    val status: String = "Available"
+)
+
+private data class SevaRequest(
+    val medicine: String,
+    val quantity: Int,
+    val ngo: String,
+    val status: String,
+    val delivery: String
+)
+
+private data class ManufacturerBatch(
+    val medicine: String,
+    val quantity: Int,
+    val expiry: String,
+    val daysLeft: Int,
+    val requests: Int,
+    val status: String
+)
+
+private val sampleOffers = listOf(
+    MedicineOffer("amox", "Amoxicillin", "500 mg", "Capsules", 120, "18 Dec 2026", 13, "Bengaluru", "Kaveri Pharma"),
+    MedicineOffer("ors", "ORS Sachets", "21 g", "Powder", 250, "20 Dec 2026", 15, "Mysuru", "Asha Healthworks"),
+    MedicineOffer("paracetamol", "Paracetamol", "650 mg", "Tablets", 80, "16 Dec 2026", 11, "Bengaluru", "Janani Labs", "Requested")
+)
+
+private val sampleRequests = listOf(
+    SevaRequest("Amoxicillin 500 mg", 60, "Sahara Community Clinic", "Awaiting pickup", "Partner courier assigned"),
+    SevaRequest("ORS Sachets", 100, "Mysuru Relief Network", "Delivered", "Delivered 02 Dec 2026"),
+    SevaRequest("Paracetamol 650 mg", 40, "Hope Children's Trust", "Under review", "Courier not assigned")
+)
+
+private val sampleBatches = listOf(
+    ManufacturerBatch("Amoxicillin 500 mg", 120, "18 Dec 2026", 13, 2, "Open to requests"),
+    ManufacturerBatch("ORS Sachets", 250, "20 Dec 2026", 15, 4, "Open to requests"),
+    ManufacturerBatch("Azithromycin 250 mg", 60, "28 Dec 2026", 23, 0, "Needs verification")
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            ComposeEmptyActivityTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            SevamedsTheme {
+                SevaMedsApp()
             }
         }
     }
 }
 
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Hello $name!"
+private fun SevaMedsApp() {
+    var roleName by rememberSaveable { mutableStateOf(UserRole.NGO.name) }
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var offers by remember { mutableStateOf(sampleOffers) }
+    var showListDialog by rememberSaveable { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val role = UserRole.valueOf(roleName)
+
+    fun requestOffer(offer: MedicineOffer) {
+        offers = offers.map { item -> if (item.id == offer.id) item.copy(status = "Requested") else item }
+        scope.launch { snackbarHostState.showSnackbar("Request sent to ${offer.supplier}") }
+    }
+
+    Scaffold(
+        containerColor = SevaMedsColors.Canvas,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            NavigationBar(containerColor = SevaMedsColors.Surface) {
+                listOf("Home", "Offers", "Requests", "Account").forEachIndexed { index, label ->
+                    NavigationBarItem(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        icon = { Text(if (index == 0) "⌂" else if (index == 1) "＋" else if (index == 2) "✓" else "●", fontSize = 20.sp) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Column(Modifier.fillMaxSize().padding(innerPadding)) {
+            AppHeader(role) {
+                roleName = it.name
+                selectedTab = 0
+            }
+            when (selectedTab) {
+                0 -> HomeScreen(role, offers, ::requestOffer) { showListDialog = true }
+                1 -> if (role == UserRole.NGO) OffersScreen(offers, ::requestOffer) else InventoryScreen { showListDialog = true }
+                2 -> RequestsScreen(role)
+                else -> AccountScreen(role)
+            }
+        }
+    }
+
+    if (showListDialog) {
+        ListBatchDialog(
+            onDismiss = { showListDialog = false },
+            onSaved = {
+                showListDialog = false
+                scope.launch { snackbarHostState.showSnackbar("Batch submitted for verification") }
+            }
         )
     }
 }
 
-@Preview(showBackground = true)
 @Composable
-fun GreetingPreview() {
-    ComposeEmptyActivityTheme {
-        Greeting("Android")
+private fun AppHeader(role: UserRole, onRoleChange: (UserRole) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(SevaMedsColors.Surface)
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(SevaMedsColors.Coral),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("S", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("SevaMeds", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink)
+                Text("Care, before it expires", style = MaterialTheme.typography.bodySmall, color = SevaMedsColors.Muted)
+            }
+            IconButton(onClick = {}) {
+                Text("?", color = SevaMedsColors.Teal, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            UserRole.values().forEach { option ->
+                FilterChip(role == option, { onRoleChange(option) }, label = { Text(option.label) })
+            }
+        }
     }
+}
+
+@Composable
+private fun HomeScreen(role: UserRole, offers: List<MedicineOffer>, onRequest: (MedicineOffer) -> Unit, onListBatch: () -> Unit) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Text(if (role == UserRole.NGO) "Good morning, partner" else "Good morning, Kaveri Pharma", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink)
+            Spacer(Modifier.height(4.dp))
+            Text(if (role == UserRole.NGO) "Find safe, verified medicine for the people you serve." else "Give every eligible batch a useful next chapter.", style = MaterialTheme.typography.bodyLarge, color = SevaMedsColors.Muted)
+        }
+        item { HeroCard(role, onListBatch) }
+        item { ImpactRow(role) }
+        item { Text(if (role == UserRole.NGO) "Near you" else "Your active listings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink) }
+        if (role == UserRole.NGO) {
+            items(offers.take(2), key = { offer -> offer.id }) { offer -> OfferCard(offer, { onRequest(offer) }) }
+        } else {
+            items(sampleBatches.take(2), key = { it.medicine }) { BatchCard(it) }
+        }
+    }
+}
+
+@Composable
+private fun HeroCard(role: UserRole, onListBatch: () -> Unit) {
+    val accent = if (role == UserRole.NGO) SevaMedsColors.Teal else SevaMedsColors.Coral
+    Card(colors = CardDefaults.cardColors(containerColor = accent), shape = RoundedCornerShape(28.dp)) {
+        Column(Modifier.padding(22.dp)) {
+            Text(if (role == UserRole.NGO) "Care is closer than you think" else "Turn stock into support", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text(if (role == UserRole.NGO) "Browse sealed, verified batches with 11–15 days left before expiry." else "List eligible medicines with expiry, batch and storage details for NGO partners.", style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.88f))
+            Spacer(Modifier.height(18.dp))
+            if (role == UserRole.NGO) {
+                Button({}, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = SevaMedsColors.Teal)) { Text("Find medicines", fontWeight = FontWeight.Bold) }
+            } else {
+                Button(onListBatch, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = SevaMedsColors.Coral)) { Text("List a batch", fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImpactRow(role: UserRole) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ImpactMetric(if (role == UserRole.NGO) "24" else "3", if (role == UserRole.NGO) "open offers" else "active batches", Modifier.weight(1f))
+        ImpactMetric(if (role == UserRole.NGO) "860" else "410", "packs redirected", Modifier.weight(1f))
+        ImpactMetric("6.2 kg", "waste avoided", Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun ImpactMetric(value: String, label: String, modifier: Modifier) {
+    Surface(modifier, color = SevaMedsColors.Surface, shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink)
+            Spacer(Modifier.height(4.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = SevaMedsColors.Muted)
+        }
+    }
+}
+
+@Composable
+private fun OffersScreen(offers: List<MedicineOffer>, onRequest: (MedicineOffer) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("All") }
+    val visibleOffers = offers.filter {
+        val matchesQuery = query.isBlank() || "${it.name} ${it.strength} ${it.location}".contains(query, true)
+        val matchesFilter = filter == "All" || (filter == "Urgent" && it.daysLeft <= 12) || (filter == "Available" && it.status == "Available")
+        matchesQuery && matchesFilter
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text("Find medicine", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink)
+            Spacer(Modifier.height(4.dp))
+            Text("Search by medicine, strength or city.", color = SevaMedsColors.Muted)
+            Spacer(Modifier.height(14.dp))
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search offers") }, placeholder = { Text("Try amoxicillin or Bengaluru") }, singleLine = true, shape = RoundedCornerShape(16.dp))
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("All", "Urgent", "Available").forEach { option -> FilterChip(filter == option, { filter = option }, label = { Text(option) }) }
+            }
+        }
+        if (visibleOffers.isEmpty()) item { EmptyState() } else items(visibleOffers, key = { offer -> offer.id }) { offer -> OfferCard(offer, { onRequest(offer) }) }
+    }
+}
+
+@Composable
+private fun OfferCard(offer: MedicineOffer, onRequest: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = SevaMedsColors.Surface), shape = RoundedCornerShape(22.dp)) {
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(offer.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink)
+                    Text("${offer.strength} · ${offer.form}", color = SevaMedsColors.Muted)
+                }
+                StatusPill("${offer.daysLeft} days", if (offer.daysLeft <= 12) SevaMedsColors.Warning else SevaMedsColors.Teal)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DetailPill("${offer.quantity} packs")
+                DetailPill(offer.location)
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("Expires ${offer.expiry}", color = SevaMedsColors.Ink)
+            Text("Listed by ${offer.supplier}", style = MaterialTheme.typography.bodySmall, color = SevaMedsColors.Muted)
+            Spacer(Modifier.height(16.dp))
+            if (offer.status == "Requested") OutlinedButton({}, Modifier.fillMaxWidth()) { Text("Request sent") }
+            else Button(onRequest, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Request this batch") }
+        }
+    }
+}
+
+@Composable
+private fun DetailPill(text: String) {
+    Surface(color = SevaMedsColors.Canvas, shape = RoundedCornerShape(10.dp)) {
+        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = SevaMedsColors.Ink)
+    }
+}
+
+@Composable
+private fun StatusPill(text: String, color: Color) {
+    Surface(color = color.copy(alpha = 0.14f), shape = RoundedCornerShape(10.dp)) {
+        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun InventoryScreen(onListBatch: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Your inventory", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink)
+                    Text("Only batches within the 2-week window can be listed.", color = SevaMedsColors.Muted)
+                }
+                Button(onListBatch, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) { Text("Add") }
+            }
+        }
+        items(sampleBatches, key = { it.medicine }) { BatchCard(it) }
+    }
+}
+
+@Composable
+private fun BatchCard(batch: ManufacturerBatch) {
+    Card(colors = CardDefaults.cardColors(containerColor = SevaMedsColors.Surface), shape = RoundedCornerShape(22.dp)) {
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(batch.medicine, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink)
+                    Text("${batch.quantity} packs · Expires ${batch.expiry}", color = SevaMedsColors.Muted)
+                }
+                StatusPill(batch.status, if (batch.status == "Needs verification") SevaMedsColors.Warning else SevaMedsColors.Teal)
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DetailPill("${batch.daysLeft} days left")
+                DetailPill("${batch.requests} requests")
+            }
+        }
+    }
+}
+
+@Composable
+private fun RequestsScreen(role: UserRole) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text(if (role == UserRole.NGO) "My requests" else "Partner requests", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink)
+            Spacer(Modifier.height(4.dp))
+            Text("Track every handoff without handling delivery yourself.", color = SevaMedsColors.Muted)
+        }
+        items(sampleRequests, key = { it.medicine }) { RequestCard(it) }
+    }
+}
+
+@Composable
+private fun RequestCard(request: SevaRequest) {
+    Card(colors = CardDefaults.cardColors(containerColor = SevaMedsColors.Surface), shape = RoundedCornerShape(22.dp)) {
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(request.medicine, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink)
+                    Text("${request.quantity} packs · ${request.ngo}", color = SevaMedsColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                StatusPill(request.status, if (request.status == "Delivered") SevaMedsColors.Teal else SevaMedsColors.Warning)
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(request.delivery, color = SevaMedsColors.Ink)
+        }
+    }
+}
+
+@Composable
+private fun AccountScreen(role: UserRole) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text("Account", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink)
+            Spacer(Modifier.height(12.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = SevaMedsColors.PaleCoral), shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.padding(18.dp)) {
+                    Text(if (role == UserRole.NGO) "Sahara Community Clinic" else "Kaveri Pharma", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink)
+                    Text(if (role == UserRole.NGO) "Verified NGO partner · Bengaluru" else "Verified manufacturer · Bengaluru", color = SevaMedsColors.Muted)
+                }
+            }
+        }
+        item { SettingRow("Verification status", "Verified") }
+        item { SettingRow("Delivery partner", "SwiftRoute Logistics") }
+        item { SettingRow("Safety standard", "Sealed packs only") }
+    }
+}
+
+@Composable
+private fun SettingRow(title: String, value: String) {
+    Surface(color = SevaMedsColors.Surface, shape = RoundedCornerShape(16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), color = SevaMedsColors.Ink)
+            Text(value, color = SevaMedsColors.Teal, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun EmptyState() {
+    Card(colors = CardDefaults.cardColors(containerColor = SevaMedsColors.Surface), shape = RoundedCornerShape(22.dp)) {
+        Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("No matching offers", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = SevaMedsColors.Ink)
+            Spacer(Modifier.height(6.dp))
+            Text("Try another medicine, strength or city.", color = SevaMedsColors.Muted)
+        }
+    }
+}
+
+@Composable
+private fun ListBatchDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
+    var medicine by rememberSaveable { mutableStateOf("") }
+    var quantity by rememberSaveable { mutableStateOf("") }
+    var expiry by rememberSaveable { mutableStateOf("18 Dec 2026") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("List a near-expiry batch") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Eligible window: 1–14 days before expiry. A verification check follows submission.", color = SevaMedsColors.Muted)
+                OutlinedTextField(medicine, { medicine = it }, label = { Text("Medicine name") }, singleLine = true)
+                OutlinedTextField(quantity, { quantity = it }, label = { Text("Pack quantity") }, singleLine = true)
+                OutlinedTextField(expiry, { expiry = it }, label = { Text("Expiry date") }, singleLine = true)
+            }
+        },
+        confirmButton = { Button(onSaved, enabled = medicine.isNotBlank() && quantity.isNotBlank()) { Text("Submit for review") } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } }
+    )
 }
