@@ -182,12 +182,12 @@ fun SupplyOrderCard(
                         )
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_camera),
+                            painter = painterResource(R.drawable.ic_qr_scanner),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Click dispatch photo", style = MaterialTheme.typography.labelLarge)
+                        Text("Scan seal & dispatch photo", style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 viewerRole == UserRole.NGO &&
@@ -204,12 +204,12 @@ fun SupplyOrderCard(
                         )
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_camera),
+                            painter = painterResource(R.drawable.ic_qr_scanner),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Click & upload receipt photo", style = MaterialTheme.typography.labelLarge)
+                        Text("Scan seal & receipt photo", style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 else -> {
@@ -572,7 +572,8 @@ private fun AuditProofSection(
             )
         }
         AuditDetailLine("Organisation", proof.capturedByOrg)
-        AuditDetailLine("Pack ref", proof.sealCode)
+        AuditDetailLine("Seal number", proof.sealCode)
+        AuditDetailLine("Scan method", proof.scanMethod.label)
         AuditDetailLine("Source", proof.captureSource)
         AuditDetailLine("Captured", formattedTime)
         AuditDetailLine("Condition", if (proof.sealIntact) "Sealed & matched" else "Issue flagged")

@@ -343,7 +343,7 @@ private fun AuthenticatedApp(
             title = { Text("Chain-of-custody protection") },
             text = {
                 Text(
-                    "Only sealed packs within 1–14 days before expiry are eligible. Manufacturers click a live dispatch photo before courier pickup, and NGOs click and upload a live receipt photo upon delivery."
+                    "Only sealed packs within 1–14 days before expiry are eligible. Manufacturers scan the carton seal with Google ML Kit and lock a live dispatch photo, and NGOs scan and upload a live receipt photo upon delivery."
                 )
             },
             confirmButton = {
@@ -358,9 +358,13 @@ private fun AuthenticatedApp(
         PhotoCaptureSheet(
             state = sheetState,
             createDestinationUri = supplyViewModel::createCameraDestinationUri,
+            createCameraFileAndUri = supplyViewModel::createCameraFileAndUri,
             loadBitmap = supplyViewModel::loadPreviewBitmap,
+            onLiveScannerCaptured = supplyViewModel::onLiveScannerCaptured,
             onPhotoResult = supplyViewModel::onPhotoCaptured,
             onCameraLaunchFailed = supplyViewModel::onCameraLaunchFailed,
+            onSelectSealCandidate = supplyViewModel::onSelectSealCandidate,
+            onManualSealChanged = supplyViewModel::onManualSealChanged,
             onMatchesDispatchChanged = supplyViewModel::onMatchesDispatchChanged,
             onNotesChanged = supplyViewModel::onNotesChanged,
             onSubmit = { supplyViewModel.submitActiveProof(account) },

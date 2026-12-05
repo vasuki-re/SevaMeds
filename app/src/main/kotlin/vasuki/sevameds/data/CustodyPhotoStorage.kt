@@ -26,11 +26,16 @@ class CustodyPhotoStorage(private val context: Context) {
         }
     }
 
-    fun createCaptureUri(prefix: String): Uri {
+    fun createCaptureFileAndUri(prefix: String): Pair<File, Uri> {
         val safePrefix = prefix.replace(Regex("[^A-Za-z0-9_-]"), "_")
         val file = File(photoDir, "${safePrefix}_${UUID.randomUUID()}.jpg")
         val authority = "${context.packageName}.fileprovider"
-        return FileProvider.getUriForFile(context, authority, file)
+        val uri = FileProvider.getUriForFile(context, authority, file)
+        return file to uri
+    }
+
+    fun createCaptureUri(prefix: String): Uri {
+        return createCaptureFileAndUri(prefix).second
     }
 
     suspend fun finalizeCapturedPhoto(uri: Uri): Result<CapturedPhotoArtifact> = withContext(Dispatchers.IO) {

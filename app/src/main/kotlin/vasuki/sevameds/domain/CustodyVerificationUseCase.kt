@@ -1,10 +1,12 @@
 package vasuki.sevameds.domain
 
+import vasuki.sevameds.ml.SealNumberParser
 import vasuki.sevameds.model.CustodyStage
 import vasuki.sevameds.model.DispatchProofSubmission
 import vasuki.sevameds.model.IntegrityStatus
 import vasuki.sevameds.model.OrganisationAccount
 import vasuki.sevameds.model.ReceiptProofSubmission
+import vasuki.sevameds.model.SealComparisonOutcome
 import vasuki.sevameds.model.SupplyOrder
 import vasuki.sevameds.model.UserRole
 
@@ -31,6 +33,9 @@ class CustodyVerificationUseCase {
         if (submission.photoUri.isBlank() || submission.sha256Digest.length != 64) {
             return CustodyValidationResult("Click a live photo of the sealed pack before dispatching")
         }
+        if (!SealNumberParser.isValidSealFormat(submission.scannedSealCode)) {
+            return CustodyValidationResult("Scan or enter the physical seal number (4–24 characters)")
+        }
         return CustodyValidationResult()
     }
 
@@ -48,10 +53,29 @@ class CustodyVerificationUseCase {
         if (submission.photoUri.isBlank() || submission.sha256Digest.length != 64) {
             return CustodyValidationResult("Click a live photo of the received supply before uploading")
         }
-        if (!submission.matchesDispatch && submission.notes.trim().length < 4) {
+        if (submission.matchesDispatch) {
+            val scanned = submission.scannedSealCode.orEmpty()
+            if (!SealNumberParser.matchesSeal(order.dispatchProof.sealCode, scanned)) {
+                return CustodyValidationResult(
+                    "Scanned seal does not match ${order.dispatchProof.sealCode}. Rescan or report an issue."
+                )
+            }
+        } else if (submission.notes.trim().length < 4) {
             return CustodyValidationResult("Add a short note describing the issue or tampering")
         }
         return CustodyValidationResult()
+    }
+
+    fun evaluateScannedReceiptSeal(
+        expectedSeal: String,
+        scannedSeal: String?
+    ): SealComparisonOutcome {
+        if (scannedSeal.isNullOrBlank()) return SealComparisonOutcome.UNREADABLE
+        return if (SealNumberParser.matchesSeal(expectedSeal, scannedSeal)) {
+            SealComparisonOutcome.MATCHED
+        } else {
+            SealComparisonOutcome.MISMATCH
+        }
     }
 
     fun resolveReceiptOutcome(

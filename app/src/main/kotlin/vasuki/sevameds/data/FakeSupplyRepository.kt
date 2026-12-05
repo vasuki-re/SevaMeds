@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import vasuki.sevameds.domain.CustodyVerificationUseCase
+import vasuki.sevameds.ml.SealNumberParser
 import vasuki.sevameds.model.CustodyCheckpoint
 import vasuki.sevameds.model.CustodyStage
 import vasuki.sevameds.model.DispatchProofSubmission
@@ -17,6 +18,7 @@ import vasuki.sevameds.model.MedicineOffer
 import vasuki.sevameds.model.OrganisationAccount
 import vasuki.sevameds.model.PhotoEvidence
 import vasuki.sevameds.model.ReceiptProofSubmission
+import vasuki.sevameds.model.SealCaptureMethod
 import vasuki.sevameds.model.SupplyOrder
 import vasuki.sevameds.model.UserRole
 import java.util.UUID
@@ -113,23 +115,22 @@ class FakeSupplyRepository(
         if (!validation.isValid) {
             return@withContext Result.failure(IllegalStateException(validation.error))
         }
-
-        val generatedTag = "REF-${order.batchCode.takeLast(4)}-${order.id.takeLast(3).uppercase()}"
+        val normalizedSeal = SealNumberParser.normalize(submission.scannedSealCode)
         val evidence = PhotoEvidence(
             id = "ev-disp-${UUID.randomUUID().toString().take(8)}",
             checkpoint = CustodyCheckpoint.DISPATCH,
             photoUri = submission.photoUri,
             sha256Digest = submission.sha256Digest,
             batchCode = order.batchCode,
-            sealCode = generatedTag,
+            sealCode = normalizedSeal,
             capturedByOrg = account.name,
             capturedByRole = UserRole.MANUFACTURER,
             capturedAtEpochMs = System.currentTimeMillis(),
             captureSource = "Live camera",
+            scanMethod = submission.scanMethod,
             sealIntact = true,
             notes = submission.notes.trim()
         )
-
         val updated = order.copy(
             stage = CustodyStage.IN_TRANSIT_VERIFIED,
             integrityStatus = IntegrityStatus.DISPATCH_SEALED,
@@ -154,12 +155,13 @@ class FakeSupplyRepository(
             return@withContext Result.failure(IllegalStateException(validation.error))
         }
 
-        val dispatchProof = order.dispatchProof
-            ?: return@withContext Result.failure(IllegalStateException("Missing dispatch proof"))
-
         val (nextStage, nextIntegrity) = custodyVerification.resolveReceiptOutcome(
             matchesDispatch = submission.matchesDispatch
         )
+        val recordedSeal = submission.scannedSealCode
+            ?.let(SealNumberParser::normalize)
+            ?.takeIf { it.isNotBlank() }
+            ?: "UNREADABLE"
 
         val evidence = PhotoEvidence(
             id = "ev-recv-${UUID.randomUUID().toString().take(8)}",
@@ -167,11 +169,12 @@ class FakeSupplyRepository(
             photoUri = submission.photoUri,
             sha256Digest = submission.sha256Digest,
             batchCode = order.batchCode,
-            sealCode = dispatchProof.sealCode,
+            sealCode = recordedSeal,
             capturedByOrg = account.name,
             capturedByRole = UserRole.NGO,
             capturedAtEpochMs = System.currentTimeMillis(),
             captureSource = "Live camera",
+            scanMethod = submission.scanMethod,
             sealIntact = submission.matchesDispatch,
             notes = submission.notes.trim()
         )

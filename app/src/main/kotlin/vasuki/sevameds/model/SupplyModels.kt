@@ -19,6 +19,20 @@ enum class CustodyCheckpoint {
     RECEIPT
 }
 
+enum class SealCaptureMethod(val label: String) {
+    MLKIT_LIVE_OCR("ML Kit live text scan"),
+    MLKIT_BARCODE("ML Kit barcode scan"),
+    MLKIT_PHOTO_SCAN("ML Kit photo scan"),
+    MANUAL_ENTRY("Manual correction"),
+    UNREADABLE_SEAL("Seal unreadable / damaged")
+}
+
+enum class SealComparisonOutcome {
+    MATCHED,
+    MISMATCH,
+    UNREADABLE
+}
+
 data class MedicineOffer(
     val id: String,
     val name: String,
@@ -55,6 +69,7 @@ data class PhotoEvidence(
     val capturedByRole: UserRole,
     val capturedAtEpochMs: Long,
     val captureSource: String,
+    val scanMethod: SealCaptureMethod = SealCaptureMethod.MLKIT_LIVE_OCR,
     val sealIntact: Boolean = true,
     val notes: String = ""
 )
@@ -79,6 +94,8 @@ data class DispatchProofSubmission(
     val orderId: String,
     val photoUri: String,
     val sha256Digest: String,
+    val scannedSealCode: String,
+    val scanMethod: SealCaptureMethod = SealCaptureMethod.MLKIT_LIVE_OCR,
     val notes: String = ""
 )
 
@@ -86,6 +103,8 @@ data class ReceiptProofSubmission(
     val orderId: String,
     val photoUri: String,
     val sha256Digest: String,
+    val scannedSealCode: String? = null,
+    val scanMethod: SealCaptureMethod = SealCaptureMethod.MLKIT_LIVE_OCR,
     val matchesDispatch: Boolean,
     val notes: String = ""
 )

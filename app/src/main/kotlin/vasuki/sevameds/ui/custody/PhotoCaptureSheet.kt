@@ -1,6 +1,8 @@
 package vasuki.sevameds.ui.custody
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -8,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,31 +50,46 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import vasuki.sevameds.R
+import vasuki.sevameds.ml.SealNumberParser
 import vasuki.sevameds.model.CustodyCheckpoint
+import vasuki.sevameds.model.SealCaptureMethod
+import vasuki.sevameds.model.SealComparisonOutcome
 import vasuki.sevameds.ui.supply.CaptureSheetUiState
 import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PhotoCaptureSheet(
     state: CaptureSheetUiState,
     createDestinationUri: (String, CustodyCheckpoint) -> Uri,
+    createCameraFileAndUri: (String, CustodyCheckpoint) -> Pair<File, Uri>,
     loadBitmap: suspend (String?) -> Bitmap?,
+    onLiveScannerCaptured: (Uri, String?, SealCaptureMethod, List<String>) -> Unit,
     onPhotoResult: (Uri?, Boolean) -> Unit,
     onCameraLaunchFailed: (String) -> Unit,
+    onSelectSealCandidate: (String) -> Unit,
+    onManualSealChanged: (String) -> Unit,
     onMatchesDispatchChanged: (Boolean) -> Unit,
     onNotesChanged: (String) -> Unit,
     onSubmit: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val palette = SevaMedsThemeTokens.palette
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var pendingCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var showOptionalNotes by rememberSaveable(state.order.id, state.checkpoint) { mutableStateOf(false) }
+    var showLiveScanner by rememberSaveable(state.order.id, state.checkpoint) { mutableStateOf(false) }
+    var showManualSealInput by rememberSaveable(state.order.id, state.checkpoint) { mutableStateOf(false) }
+    var cameraPermissionDenied by rememberSaveable { mutableStateOf(false) }
 
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -80,7 +99,7 @@ fun PhotoCaptureSheet(
         onPhotoResult(pendingUri, success)
     }
 
-    fun launchCamera() {
+    fun launchSystemCamera() {
         val uri = createDestinationUri(state.order.id, state.checkpoint)
         pendingCaptureUriString = uri.toString()
         try {
@@ -89,6 +108,30 @@ fun PhotoCaptureSheet(
             pendingCaptureUriString = null
             onPhotoResult(uri, false)
             onCameraLaunchFailed("No camera app available on this device.")
+        }
+    }
+
+    val requestCameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            cameraPermissionDenied = false
+            showLiveScanner = true
+        } else {
+            cameraPermissionDenied = true
+        }
+    }
+
+    fun openScannerOrRequestPermission() {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            cameraPermissionDenied = false
+            showLiveScanner = true
+        } else {
+            requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
@@ -104,8 +147,26 @@ fun PhotoCaptureSheet(
     }
 
     val isDispatch = state.checkpoint == CustodyCheckpoint.DISPATCH
+    val expectedSeal = state.order.dispatchProof?.sealCode.orEmpty()
     val accent = if (isDispatch) palette.manufacturerAccent else palette.ngoAccent
     val onAccent = if (isDispatch) palette.onManufacturerAccent else palette.onNgoAccent
+
+    if (showLiveScanner) {
+        SealCameraScannerDialog(
+            checkpoint = state.checkpoint,
+            expectedSealCode = if (isDispatch) null else expectedSeal,
+            createFileAndUri = { createCameraFileAndUri(state.order.id, state.checkpoint) },
+            onCaptured = { uri, code, method, candidates ->
+                showLiveScanner = false
+                onLiveScannerCaptured(uri, code, method, candidates)
+            },
+            onFallbackToSystemCamera = {
+                showLiveScanner = false
+                launchSystemCamera()
+            },
+            onDismiss = { showLiveScanner = false }
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -122,15 +183,15 @@ fun PhotoCaptureSheet(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = if (isDispatch) "Dispatch photo lock" else "Receipt photo verification",
+                    text = if (isDispatch) "Scan & lock dispatch seal" else "Scan & verify arrival seal",
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = if (isDispatch) {
-                        "Click a live photo of the sealed carton before pickup."
+                        "Google ML Kit reads the carton seal number while locking a live photo."
                     } else {
-                        "Compare against dispatch, click a live photo, and upload."
+                        "Scan the arriving parcel seal to verify against dispatch automatically."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.mutedText
@@ -169,10 +230,11 @@ fun PhotoCaptureSheet(
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.mutedText
                         )
-                        if (!isDispatch && state.order.dispatchProof != null) {
+                        if (!isDispatch && expectedSeal.isNotBlank()) {
                             Text(
-                                text = "Dispatched by ${state.order.dispatchProof.capturedByOrg}",
+                                text = "Expected seal: $expectedSeal",
                                 style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
                                 color = palette.manufacturerAccent
                             )
                         }
@@ -190,18 +252,24 @@ fun PhotoCaptureSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(196.dp)
-                        .clickable(enabled = !state.isHashingPhoto && !state.isSubmitting) {
-                            launchCamera()
+                        .clickable(
+                            enabled = !state.isHashingPhoto && !state.isScanningPhoto && !state.isSubmitting
+                        ) {
+                            openScannerOrRequestPermission()
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     when {
-                        state.isHashingPhoto -> {
+                        state.isHashingPhoto || state.isScanningPhoto -> {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator(color = accent)
                                 Spacer(Modifier.height(10.dp))
                                 Text(
-                                    text = "Securing live photo…",
+                                    text = if (state.isScanningPhoto) {
+                                        "Scanning seal with ML Kit…"
+                                    } else {
+                                        "Securing live photo…"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.mutedText
                                 )
@@ -230,13 +298,13 @@ fun PhotoCaptureSheet(
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(
-                                        painter = painterResource(R.drawable.ic_camera),
+                                        painter = painterResource(R.drawable.ic_qr_scanner),
                                         contentDescription = null,
                                         tint = accent,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
-                                        text = "Retake",
+                                        text = "Rescan",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -253,7 +321,7 @@ fun PhotoCaptureSheet(
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
                                     Icon(
-                                        painter = painterResource(R.drawable.ic_camera),
+                                        painter = painterResource(R.drawable.ic_qr_scanner),
                                         contentDescription = null,
                                         tint = accent,
                                         modifier = Modifier
@@ -263,13 +331,13 @@ fun PhotoCaptureSheet(
                                 }
                                 Spacer(Modifier.height(10.dp))
                                 Text(
-                                    text = "Tap to open camera",
+                                    text = "Tap to scan seal & capture",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "Live capture only to prevent photo reuse",
+                                    text = "ML Kit reads printed seal IDs & barcodes live",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.mutedText
                                 )
@@ -279,34 +347,76 @@ fun PhotoCaptureSheet(
                 }
             }
 
-            if (state.capturedSha256 != null) {
+            if (cameraPermissionDenied) {
                 Surface(
-                    color = palette.verified.copy(alpha = 0.1f),
+                    color = palette.warning.copy(alpha = 0.12f),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_shield_check),
-                            contentDescription = null,
-                            tint = palette.verified,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Live photo verified & tamper-locked",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = palette.verified
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "Camera permission denied for live scanner",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "You can still use the system camera and ML Kit will scan the photo.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.mutedText
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { launchSystemCamera() },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("System cam")
+                        }
                     }
                 }
             }
 
-            if (!isDispatch) {
+            if (state.capturedSha256 != null) {
+                SealResultCard(
+                    checkpoint = state.checkpoint,
+                    scannedSealCode = state.scannedSealCode,
+                    expectedSealCode = expectedSeal,
+                    scanMethod = state.scanMethod,
+                    sealComparison = state.sealComparison,
+                    hasNearOcrAmbiguity = state.hasNearOcrAmbiguity,
+                    candidates = state.sealCandidates,
+                    onSelectCandidate = onSelectSealCandidate,
+                    onRescan = { openScannerOrRequestPermission() },
+                    onToggleManualEdit = { showManualSealInput = !showManualSealInput }
+                )
+
+                val forceManualInput = showManualSealInput ||
+                    (isDispatch && state.scannedSealCode.isNullOrBlank())
+
+                if (forceManualInput) {
+                    OutlinedTextField(
+                        value = state.scannedSealCode.orEmpty(),
+                        onValueChange = onManualSealChanged,
+                        label = { Text("Seal number (4–24 characters)") },
+                        placeholder = { Text("e.g. SEAL-KVR-4091") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            if (!isDispatch && state.capturedSha256 != null) {
+                val scannedMatches = SealNumberParser.matchesSeal(
+                    expectedSeal,
+                    state.scannedSealCode.orEmpty()
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -314,6 +424,7 @@ fun PhotoCaptureSheet(
                     ReceiptVerdictOption(
                         label = "Sealed & matches",
                         selected = state.matchesDispatch,
+                        enabled = scannedMatches,
                         accent = palette.verified,
                         onClick = { onMatchesDispatchChanged(true) },
                         modifier = Modifier.weight(1f)
@@ -321,6 +432,7 @@ fun PhotoCaptureSheet(
                     ReceiptVerdictOption(
                         label = "Report issue",
                         selected = !state.matchesDispatch,
+                        enabled = true,
                         accent = MaterialTheme.colorScheme.error,
                         onClick = { onMatchesDispatchChanged(false) },
                         modifier = Modifier.weight(1f)
@@ -328,7 +440,7 @@ fun PhotoCaptureSheet(
                 }
             }
 
-            val needsNotes = !isDispatch && !state.matchesDispatch
+            val needsNotes = !isDispatch && state.capturedSha256 != null && !state.matchesDispatch
             if (needsNotes || showOptionalNotes) {
                 OutlinedTextField(
                     value = state.notes,
@@ -336,7 +448,7 @@ fun PhotoCaptureSheet(
                     label = {
                         Text(
                             if (needsNotes) {
-                                "Describe tampering or mismatch (required)"
+                                "Describe mismatch or damaged seal (required)"
                             } else {
                                 "Inspection note (optional)"
                             }
@@ -385,11 +497,17 @@ fun PhotoCaptureSheet(
                 }
             }
 
+            val dispatchValid = isDispatch && SealNumberParser.isValidSealFormat(state.scannedSealCode.orEmpty())
+            val receiptValid = !isDispatch && (
+                (state.matchesDispatch && SealNumberParser.matchesSeal(expectedSeal, state.scannedSealCode.orEmpty())) ||
+                    (!state.matchesDispatch && state.notes.trim().length >= 4)
+                )
             val canSubmit = state.capturedPhotoUri != null &&
                 state.capturedSha256 != null &&
                 !state.isHashingPhoto &&
+                !state.isScanningPhoto &&
                 !state.isSubmitting &&
-                (isDispatch || state.matchesDispatch || state.notes.trim().length >= 4)
+                (dispatchValid || receiptValid)
 
             Button(
                 onClick = onSubmit,
@@ -435,33 +553,190 @@ fun PhotoCaptureSheet(
 }
 
 @Composable
+private fun SealResultCard(
+    checkpoint: CustodyCheckpoint,
+    scannedSealCode: String?,
+    expectedSealCode: String,
+    scanMethod: SealCaptureMethod,
+    sealComparison: SealComparisonOutcome?,
+    hasNearOcrAmbiguity: Boolean,
+    candidates: List<String>,
+    onSelectCandidate: (String) -> Unit,
+    onRescan: () -> Unit,
+    onToggleManualEdit: () -> Unit
+) {
+    val palette = SevaMedsThemeTokens.palette
+    val isDispatch = checkpoint == CustodyCheckpoint.DISPATCH
+
+    val statusColor = when {
+        isDispatch && !scannedSealCode.isNullOrBlank() -> palette.verified
+        isDispatch -> palette.warning
+        sealComparison == SealComparisonOutcome.MATCHED -> palette.verified
+        sealComparison == SealComparisonOutcome.MISMATCH -> MaterialTheme.colorScheme.error
+        else -> palette.warning
+    }
+
+    val titleText = when {
+        isDispatch && !scannedSealCode.isNullOrBlank() -> "Seal detected: $scannedSealCode"
+        isDispatch -> "No seal number detected in photo"
+        sealComparison == SealComparisonOutcome.MATCHED -> "Seal matched dispatch · $scannedSealCode"
+        sealComparison == SealComparisonOutcome.MISMATCH -> "Mismatch: $scannedSealCode ≠ $expectedSealCode"
+        else -> "Seal unreadable in photo"
+    }
+
+    val subtitleText = when {
+        hasNearOcrAmbiguity -> "Characters like O/0 or I/1 look similar — rescan or edit if glared"
+        isDispatch && !scannedSealCode.isNullOrBlank() -> "${scanMethod.label} · Live photo locked"
+        isDispatch -> "Enter the physical seal number below or rescan closer"
+        sealComparison == SealComparisonOutcome.MATCHED -> "${scanMethod.label} · Live photo locked"
+        sealComparison == SealComparisonOutcome.MISMATCH -> "Rescan the seal or submit as a compliance issue"
+        else -> "Rescan closer, edit manually, or report a damaged seal"
+    }
+
+    Surface(
+        color = statusColor.copy(alpha = 0.08f),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.3f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    painter = painterResource(
+                        if (statusColor == MaterialTheme.colorScheme.error || statusColor == palette.warning) {
+                            R.drawable.ic_warning
+                        } else {
+                            R.drawable.ic_shield_check
+                        }
+                    ),
+                    contentDescription = null,
+                    tint = statusColor,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = titleText,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = statusColor
+                    )
+                    Text(
+                        text = subtitleText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.mutedText
+                    )
+                }
+                TextButton(
+                    onClick = onToggleManualEdit,
+                    modifier = Modifier.heightIn(min = 40.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_edit),
+                        contentDescription = "Edit seal number",
+                        tint = palette.mutedText,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Edit", color = palette.mutedText)
+                }
+            }
+
+            if (candidates.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    candidates.forEach { candidate ->
+                        val selected = candidate == scannedSealCode
+                        Surface(
+                            color = if (selected) statusColor.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) statusColor else palette.subtleDivider
+                            ),
+                            modifier = Modifier.clickable { onSelectCandidate(candidate) }
+                        ) {
+                            Text(
+                                text = candidate,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (selected) statusColor else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (!isDispatch && sealComparison != SealComparisonOutcome.MATCHED) {
+                TextButton(
+                    onClick = onRescan,
+                    modifier = Modifier
+                        .align(Alignment.Start)
+                        .heightIn(min = 40.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_qr_scanner),
+                        contentDescription = null,
+                        tint = statusColor,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Rescan seal with ML Kit", color = statusColor)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ReceiptVerdictOption(
     label: String,
     selected: Boolean,
+    enabled: Boolean,
     accent: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = SevaMedsThemeTokens.palette
+    val effectiveAlpha = if (enabled) 1f else 0.45f
     Surface(
-        modifier = modifier.heightIn(min = 48.dp),
-        color = if (selected) accent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
+        color = if (selected && enabled) {
+            accent.copy(alpha = 0.12f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = effectiveAlpha)
+        },
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) accent else palette.subtleDivider
         ),
-        onClick = onClick
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clickable(enabled = enabled, onClick = onClick)
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) accent else MaterialTheme.colorScheme.onSurface
+                color = when {
+                    !enabled -> palette.mutedText.copy(alpha = 0.6f)
+                    selected -> accent
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
             )
         }
     }
