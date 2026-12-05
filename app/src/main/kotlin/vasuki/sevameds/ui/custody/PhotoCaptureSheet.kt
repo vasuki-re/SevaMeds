@@ -29,7 +29,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -121,26 +120,26 @@ fun PhotoCaptureSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = if (isDispatch) "Dispatch photo lock" else "Receipt photo verification",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Text(
-                text = if (isDispatch) {
-                    "Click a live photo of the sealed carton before courier pickup to lock supply integrity."
-                } else {
-                    "Compare the parcel against the dispatch reference, click a live photo, and upload."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.mutedText
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = if (isDispatch) "Dispatch photo lock" else "Receipt photo verification",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (isDispatch) {
+                        "Click a live photo of the sealed carton before pickup."
+                    } else {
+                        "Compare against dispatch, click a live photo, and upload."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.mutedText
+                )
+            }
 
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -155,19 +154,18 @@ fun PhotoCaptureSheet(
                             contentDescription = "Manufacturer dispatch photo reference",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(8.dp))
                         )
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = "${state.order.medicine} · ${state.order.quantity} packs",
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Batch ${state.order.batchCode} · Exp ${state.order.expiry}",
+                            text = "${state.order.batchCode} · Exp ${state.order.expiry}",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.mutedText
                         )
@@ -175,7 +173,6 @@ fun PhotoCaptureSheet(
                             Text(
                                 text = "Dispatched by ${state.order.dispatchProof.capturedByOrg}",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
                                 color = palette.manufacturerAccent
                             )
                         }
@@ -185,14 +182,14 @@ fun PhotoCaptureSheet(
 
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(190.dp)
+                        .height(196.dp)
                         .clickable(enabled = !state.isHashingPhoto && !state.isSubmitting) {
                             launchCamera()
                         },
@@ -217,30 +214,62 @@ fun PhotoCaptureSheet(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(190.dp)
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .height(196.dp)
+                                    .clip(RoundedCornerShape(16.dp))
                             )
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_camera),
+                                        contentDescription = null,
+                                        tint = accent,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Retake",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
                         }
                         else -> {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.padding(16.dp)
                             ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_camera),
-                                    contentDescription = null,
-                                    tint = accent,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                                Spacer(Modifier.height(8.dp))
+                                Surface(
+                                    color = accent.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_camera),
+                                        contentDescription = null,
+                                        tint = accent,
+                                        modifier = Modifier
+                                            .padding(12.dp)
+                                            .size(28.dp)
+                                    )
+                                }
+                                Spacer(Modifier.height(10.dp))
                                 Text(
-                                    text = "Tap to open live camera",
+                                    text = "Tap to open camera",
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "Live photo required to prevent diversion",
+                                    text = "Live capture only to prevent photo reuse",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.mutedText
                                 )
@@ -250,29 +279,9 @@ fun PhotoCaptureSheet(
                 }
             }
 
-            OutlinedButton(
-                onClick = { launchCamera() },
-                enabled = !state.isHashingPhoto && !state.isSubmitting,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_camera),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (state.capturedPhotoUri == null) "Click live photo" else "Retake live photo",
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
             if (state.capturedSha256 != null) {
                 Surface(
-                    color = accent.copy(alpha = 0.1f),
+                    color = palette.verified.copy(alpha = 0.1f),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Row(
@@ -284,15 +293,14 @@ fun PhotoCaptureSheet(
                         Icon(
                             painter = painterResource(R.drawable.ic_shield_check),
                             contentDescription = null,
-                            tint = accent,
+                            tint = palette.verified,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "Live photo verified & tamper-locked",
                             style = MaterialTheme.typography.labelMedium,
-                            color = accent,
-                            fontWeight = FontWeight.SemiBold
+                            color = palette.verified
                         )
                     }
                 }
@@ -306,7 +314,7 @@ fun PhotoCaptureSheet(
                     ReceiptVerdictOption(
                         label = "Sealed & matches",
                         selected = state.matchesDispatch,
-                        accent = palette.ngoAccent,
+                        accent = palette.verified,
                         onClick = { onMatchesDispatchChanged(true) },
                         modifier = Modifier.weight(1f)
                     )
@@ -336,12 +344,15 @@ fun PhotoCaptureSheet(
                     },
                     minLines = 2,
                     maxLines = 3,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             } else {
                 TextButton(
                     onClick = { showOptionalNotes = true },
-                    modifier = Modifier.align(Alignment.Start)
+                    modifier = Modifier
+                        .align(Alignment.Start)
+                        .heightIn(min = 48.dp)
                 ) {
                     Text("Add optional note", color = palette.mutedText)
                 }
@@ -349,7 +360,7 @@ fun PhotoCaptureSheet(
 
             state.errorMessage?.let { error ->
                 Surface(
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.1f),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Row(
@@ -386,7 +397,7 @@ fun PhotoCaptureSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 50.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (!isDispatch && !state.matchesDispatch) {
                         MaterialTheme.colorScheme.error
@@ -415,7 +426,7 @@ fun PhotoCaptureSheet(
                             !state.matchesDispatch -> "Flag & upload proof"
                             else -> "Upload & verify receipt"
                         },
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
             }
@@ -434,8 +445,8 @@ private fun ReceiptVerdictOption(
     val palette = SevaMedsThemeTokens.palette
     Surface(
         modifier = modifier.heightIn(min = 48.dp),
-        color = if (selected) accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(14.dp),
+        color = if (selected) accent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) accent else palette.subtleDivider
@@ -449,7 +460,7 @@ private fun ReceiptVerdictOption(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 color = if (selected) accent else MaterialTheme.colorScheme.onSurface
             )
         }

@@ -20,6 +20,7 @@ data class SevaMedsPalette(
     val manufacturerContainer: Color,
     val mutedText: Color,
     val warning: Color,
+    val verified: Color,
     val subtleDivider: Color
 )
 
@@ -32,18 +33,20 @@ private val LightPalette = SevaMedsPalette(
     manufacturerContainer = SevaMedsColors.PaleCoral,
     mutedText = SevaMedsColors.Muted,
     warning = SevaMedsColors.Warning,
+    verified = SevaMedsColors.Verified,
     subtleDivider = SevaMedsColors.OutlineLight
 )
 
 private val DarkPalette = SevaMedsPalette(
     ngoAccent = SevaMedsColors.TealDark,
-    onNgoAccent = Color(0xFF003738),
+    onNgoAccent = Color(0xFF042F2E),
     ngoContainer = SevaMedsColors.PaleTealDark,
     manufacturerAccent = SevaMedsColors.CoralDark,
     onManufacturerAccent = Color(0xFF3F0004),
     manufacturerContainer = SevaMedsColors.PaleCoralDark,
     mutedText = SevaMedsColors.NightMuted,
     warning = SevaMedsColors.WarningDark,
+    verified = SevaMedsColors.VerifiedDark,
     subtleDivider = SevaMedsColors.OutlineDark
 )
 
@@ -77,7 +80,7 @@ private val DarkColors = darkColorScheme(
     primary = SevaMedsColors.CoralDark,
     onPrimary = Color(0xFF3F0004),
     secondary = SevaMedsColors.TealDark,
-    onSecondary = Color(0xFF003738),
+    onSecondary = Color(0xFF042F2E),
     tertiary = Color(0xFFFFB59D),
     background = SevaMedsColors.Night,
     onBackground = SevaMedsColors.NightInk,

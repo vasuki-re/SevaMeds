@@ -16,11 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -32,9 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import vasuki.sevameds.R
 import vasuki.sevameds.model.UserRole
 import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
 
@@ -54,22 +55,22 @@ fun AuthPortalScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(horizontal = 20.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(palette.manufacturerAccent),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "S",
                         color = palette.onManufacturerAccent,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
                     )
                 }
                 Spacer(Modifier.width(12.dp))
@@ -77,28 +78,24 @@ fun AuthPortalScreen(
                     Text(
                         text = "SevaMeds",
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Care, before it expires",
+                        text = "Verified near-expiry medicine network",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.mutedText
                     )
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Sign in to your workspace",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "NGOs and manufacturers sign in through separate portals.",
+                    text = "Choose your organisation portal to continue.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = palette.mutedText
                 )
@@ -115,7 +112,7 @@ fun AuthPortalScreen(
 
             PortalOptionCard(
                 title = "Manufacturer",
-                description = "List sealed batches with 1-14 days left before expiry and track courier pickup.",
+                description = "List sealed batches with 1–14 days left before expiry and verify courier dispatch.",
                 actionLabel = "Continue as manufacturer",
                 accentColor = palette.manufacturerAccent,
                 containerTint = palette.manufacturerContainer,
@@ -124,15 +121,26 @@ fun AuthPortalScreen(
 
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = "All batches require verification before fulfillment. Demo credentials are available inside each portal.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.mutedText,
-                    modifier = Modifier.padding(16.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_shield_check),
+                        contentDescription = null,
+                        tint = palette.ngoAccent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Every dispatch and delivery is photo-verified. Demo credentials are inside each portal.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.mutedText
+                    )
+                }
             }
         }
     }
@@ -152,7 +160,7 @@ private fun PortalOptionCard(
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, palette.subtleDivider)
     ) {
@@ -163,14 +171,14 @@ private fun PortalOptionCard(
         ) {
             Box(
                 modifier = Modifier
-                    .width(8.dp)
+                    .width(4.dp)
                     .fillMaxHeight()
                     .background(accentColor)
             )
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(20.dp),
+                    .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
@@ -179,8 +187,8 @@ private fun PortalOptionCard(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = accentColor,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
@@ -190,13 +198,22 @@ private fun PortalOptionCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.mutedText
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = accentColor
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = accentColor
+                    )
+                    Icon(
+                        painter = painterResource(R.drawable.ic_chevron_right),
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
