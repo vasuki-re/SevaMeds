@@ -68,6 +68,9 @@ import vasuki.sevameds.model.SealCaptureMethod
 import vasuki.sevameds.model.SealComparisonOutcome
 import vasuki.sevameds.ui.supply.CaptureSheetUiState
 import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
+import vasuki.sevameds.ui.theme.StatusTone
+import vasuki.sevameds.ui.theme.colors
+import vasuki.sevameds.ui.theme.CardTitleStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -226,7 +229,7 @@ fun PhotoCaptureSheet(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = "${state.order.medicine} · ${state.order.quantity} packs",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = CardTitleStyle,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -336,7 +339,7 @@ fun PhotoCaptureSheet(
                                 Spacer(Modifier.height(10.dp))
                                 Text(
                                     text = "Tap to scan seal & capture",
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = CardTitleStyle,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(Modifier.height(2.dp))
@@ -352,8 +355,10 @@ fun PhotoCaptureSheet(
             }
 
             if (cameraPermissionDenied) {
+                val warningColors = StatusTone.Warning.colors()
                 Surface(
-                    color = palette.warning.copy(alpha = 0.12f),
+                    color = warningColors.container,
+                    contentColor = warningColors.content,
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Row(
@@ -367,12 +372,12 @@ fun PhotoCaptureSheet(
                             Text(
                                 text = "Camera permission denied for live scanner",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = warningColors.content
                             )
                             Text(
                                 text = stringResource(R.string.camera_fallback_description),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = warningColors.content.copy(alpha = 0.88f)
                             )
                         }
                         OutlinedButton(
@@ -475,8 +480,10 @@ fun PhotoCaptureSheet(
             }
 
             state.errorMessage?.let { error ->
+                val errorColors = StatusTone.Error.colors()
                 Surface(
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.1f),
+                    color = errorColors.container,
+                    contentColor = errorColors.content,
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Row(
@@ -488,14 +495,14 @@ fun PhotoCaptureSheet(
                         Icon(
                             painter = painterResource(R.drawable.ic_warning),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
+                            tint = errorColors.content,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = error,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
+                            color = errorColors.content
                         )
                     }
                 }
@@ -579,6 +586,13 @@ private fun SealResultCard(
         sealComparison == SealComparisonOutcome.MISMATCH -> MaterialTheme.colorScheme.error
         else -> palette.warning
     }
+    val statusTone = when {
+        sealComparison == SealComparisonOutcome.MISMATCH -> StatusTone.Error
+        statusColor == palette.warning -> StatusTone.Warning
+        statusColor == palette.verified -> StatusTone.Verified
+        else -> StatusTone.Primary
+    }
+    val statusColors = statusTone.colors()
 
     val titleText = when {
         isDispatch && !scannedSealCode.isNullOrBlank() -> "Seal detected: $scannedSealCode"
@@ -598,9 +612,10 @@ private fun SealResultCard(
     }
 
     Surface(
-        color = statusColor.copy(alpha = 0.08f),
+        color = statusColors.container,
+        contentColor = statusColors.content,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.3f))
+        border = BorderStroke(1.dp, statusColors.content.copy(alpha = 0.35f))
     ) {
         Column(
             modifier = Modifier
@@ -621,19 +636,19 @@ private fun SealResultCard(
                         }
                     ),
                     contentDescription = null,
-                    tint = statusColor,
+                    tint = statusColors.content,
                     modifier = Modifier.size(18.dp)
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = titleText,
                         style = MaterialTheme.typography.labelLarge,
-                        color = statusColor
+                        color = statusColors.content
                     )
                     Text(
                         text = subtitleText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = statusColors.content
                     )
                 }
                 TextButton(
@@ -643,11 +658,11 @@ private fun SealResultCard(
                     Icon(
                         painter = painterResource(R.drawable.ic_edit),
                         contentDescription = "Edit seal number",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = statusColors.content,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("Edit", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Edit", color = statusColors.content)
                 }
             }
 
@@ -680,11 +695,11 @@ private fun SealResultCard(
                     Icon(
                         painter = painterResource(R.drawable.ic_qr_scanner),
                         contentDescription = null,
-                        tint = statusColor,
+                        tint = statusColors.content,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.rescan_seal), color = statusColor)
+                    Text(stringResource(R.string.rescan_seal), color = statusColors.content)
                 }
             }
         }
@@ -700,17 +715,23 @@ private fun ReceiptVerdictOption(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tone = when {
+        accent == SevaMedsThemeTokens.palette.verified -> StatusTone.Verified
+        accent == MaterialTheme.colorScheme.error -> StatusTone.Error
+        else -> StatusTone.Primary
+    }
+    val selectedColors = tone.colors()
     val effectiveAlpha = if (enabled) 1f else 0.45f
     Surface(
         color = if (selected && enabled) {
-            accent.copy(alpha = 0.12f)
+            selectedColors.container
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = effectiveAlpha)
+            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = effectiveAlpha)
         },
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) accent else MaterialTheme.colorScheme.outlineVariant
+            color = if (selected) selectedColors.content else MaterialTheme.colorScheme.outline
         ),
         modifier = modifier
             .heightIn(min = 48.dp)
@@ -726,7 +747,7 @@ private fun ReceiptVerdictOption(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 color = when {
                     !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                    selected -> accent
+                    selected -> selectedColors.content
                     else -> MaterialTheme.colorScheme.onSurface
                 }
             )

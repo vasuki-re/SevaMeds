@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import vasuki.sevameds.R
 import vasuki.sevameds.model.UserRole
+import vasuki.sevameds.ui.components.AppHeading
 
 @Composable
 fun AuthPortalScreen(snackbarHostState: SnackbarHostState, onSelectPortal: (UserRole) -> Unit) {
@@ -30,7 +31,7 @@ fun AuthPortalScreen(snackbarHostState: SnackbarHostState, onSelectPortal: (User
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.choose_workspace), style = MaterialTheme.typography.headlineMedium)
+                AppHeading(stringResource(R.string.choose_workspace), style = MaterialTheme.typography.headlineMedium)
                 Text(stringResource(R.string.choose_workspace_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             PortalOptionCard(stringResource(R.string.ngo_partner), stringResource(R.string.ngo_portal_description)) { onSelectPortal(UserRole.NGO) }

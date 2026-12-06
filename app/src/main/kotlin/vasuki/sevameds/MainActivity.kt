@@ -62,6 +62,7 @@ import vasuki.sevameds.ui.inventory.ListBatchSheet
 import vasuki.sevameds.ui.offers.OffersScreen
 import vasuki.sevameds.ui.supply.SupplyViewModel
 import vasuki.sevameds.ui.theme.SevamedsTheme
+import vasuki.sevameds.ui.components.AppHeading
 import vasuki.sevameds.ui.theme.ThemePreference
 import vasuki.sevameds.ui.theme.ThemeSettingsError
 import vasuki.sevameds.ui.theme.ThemeSettingsViewModel
@@ -395,7 +396,7 @@ private fun AuthenticatedApp(
 @Composable
 private fun AppHeader(title: String, showHelp: Boolean, onShowHelp: () -> Unit) {
     TopAppBar(
-        title = { Text(title) },
+        title = { AppHeading(title, style = MaterialTheme.typography.headlineSmall) },
         actions = {
             if (showHelp) {
                 IconButton(onClick = onShowHelp) {

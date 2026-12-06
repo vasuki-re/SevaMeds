@@ -27,6 +27,7 @@ import vasuki.sevameds.model.OrganisationAccount
 import vasuki.sevameds.model.UserRole
 import vasuki.sevameds.ui.inventory.BatchCard
 import vasuki.sevameds.ui.offers.OfferCard
+import vasuki.sevameds.ui.components.AppHeading
 
 @Composable
 internal fun HomeScreen(
@@ -46,7 +47,7 @@ internal fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text(account.name, style = MaterialTheme.typography.headlineSmall)
+            AppHeading(account.name, style = MaterialTheme.typography.headlineSmall)
             Text(account.role.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (pendingPhotoCount > 0) {
@@ -61,9 +62,9 @@ internal fun HomeScreen(
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
+                AppHeading(
                     stringResource(if (isNgo) R.string.available_medicine else R.string.active_listings),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onBrowseOffers) { Text(stringResource(R.string.view_all)) }
@@ -90,7 +91,7 @@ private fun PendingCustodyBanner(role: UserRole, pendingCount: Int, onClick: () 
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 androidx.compose.ui.res.pluralStringResource(R.plurals.pending_verifications, pendingCount, pendingCount),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSecondaryContainer
             )
             Text(

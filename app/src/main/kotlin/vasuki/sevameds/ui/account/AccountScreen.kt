@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import vasuki.sevameds.R
 import vasuki.sevameds.model.OrganisationAccount
 import vasuki.sevameds.ui.theme.ThemePreference
+import vasuki.sevameds.ui.components.AppHeading
 
 @Composable
 internal fun AccountScreen(
@@ -51,14 +52,14 @@ internal fun AccountScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(account.name, style = MaterialTheme.typography.headlineSmall)
+                AppHeading(account.name, style = MaterialTheme.typography.headlineSmall)
                 Text(account.role.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(account.email, style = MaterialTheme.typography.bodyLarge)
                 Text("${account.verificationLabel} · ${account.city}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
-            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleMedium)
+            AppHeading(stringResource(R.string.settings_title))
         }
         item {
             Surface(onClick = { showThemeDialog = true }, shape = MaterialTheme.shapes.large) {

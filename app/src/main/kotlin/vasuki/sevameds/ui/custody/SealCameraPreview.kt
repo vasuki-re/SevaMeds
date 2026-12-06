@@ -75,6 +75,8 @@ import vasuki.sevameds.ml.SealScannerEngine
 import vasuki.sevameds.model.CustodyCheckpoint
 import vasuki.sevameds.model.SealCaptureMethod
 import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
+import vasuki.sevameds.ui.theme.StatusTone
+import vasuki.sevameds.ui.theme.colors
 
 @Composable
 fun SealCameraScannerDialog(
@@ -233,7 +235,7 @@ fun SealCameraScannerDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            color = Color.Black.copy(alpha = 0.56f),
+                            color = Color.Black.copy(alpha = 0.78f),
                             shape = MaterialTheme.shapes.medium
                         ) {
                             IconButton(
@@ -250,19 +252,19 @@ fun SealCameraScannerDialog(
                         }
 
                         Surface(
-                            color = Color.Black.copy(alpha = 0.56f),
+                            color = Color.Black.copy(alpha = 0.78f),
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Text(
                                 text = if (isDispatch) "Scan dispatch seal" else "Scan arrival seal",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.headlineSmall,
                                 color = Color.White,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                             )
                         }
 
                         Surface(
-                            color = Color.Black.copy(alpha = 0.56f),
+                            color = Color.Black.copy(alpha = 0.78f),
                             shape = MaterialTheme.shapes.medium
                         ) {
                             IconButton(
@@ -286,7 +288,7 @@ fun SealCameraScannerDialog(
 
                     if (!isDispatch && !expectedSealCode.isNullOrBlank()) {
                         Surface(
-                            color = Color.Black.copy(alpha = 0.65f),
+                            color = Color.Black.copy(alpha = 0.82f),
                             shape = MaterialTheme.shapes.small,
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
                             modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -344,16 +346,27 @@ fun SealCameraScannerDialog(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    val statusBackground = when {
-                        isReceiptMismatch -> MaterialTheme.colorScheme.error.copy(alpha = 0.92f)
-                        lockedResult != null -> palette.verified.copy(alpha = 0.92f)
-                        else -> Color.Black.copy(alpha = 0.68f)
+                    val statusTone = when {
+                        isReceiptMismatch -> StatusTone.Error
+                        lockedResult != null -> StatusTone.Verified
+                        else -> StatusTone.Primary
+                    }
+                    val statusColors = statusTone.colors()
+                    val statusBackground = if (lockedResult == null && !isReceiptMismatch) {
+                        MaterialTheme.colorScheme.inverseSurface
+                    } else {
+                        statusColors.container
+                    }
+                    val statusContent = if (lockedResult == null && !isReceiptMismatch) {
+                        MaterialTheme.colorScheme.inverseOnSurface
+                    } else {
+                        statusColors.content
                     }
 
                     Surface(
                         color = statusBackground,
                         shape = MaterialTheme.shapes.medium,
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                        border = BorderStroke(1.dp, statusContent.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -370,7 +383,7 @@ fun SealCameraScannerDialog(
                                     }
                                 ),
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = statusContent,
                                 modifier = Modifier.size(20.dp)
                             )
                             Column(Modifier.weight(1f)) {
@@ -389,7 +402,7 @@ fun SealCameraScannerDialog(
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
+                                    color = statusContent
                                 )
                                 Text(
                                     text = when {
@@ -397,7 +410,7 @@ fun SealCameraScannerDialog(
                                         else -> "Point the camera at the seal number or barcode"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.85f)
+                                    color = statusContent
                                 )
                             }
                             if (lockedResult != null) {
@@ -408,7 +421,7 @@ fun SealCameraScannerDialog(
                                         lastHapticCode = null
                                     }
                                 ) {
-                                    Text("Clear", color = Color.White)
+                                    Text("Clear", color = statusContent)
                                 }
                             }
                         }
@@ -422,7 +435,7 @@ fun SealCameraScannerDialog(
                         OutlinedButton(
                             onClick = onFallbackToSystemCamera,
                             enabled = !isCapturing,
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.heightIn(min = 52.dp)
                         ) {

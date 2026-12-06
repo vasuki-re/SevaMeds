@@ -25,7 +25,8 @@ import androidx.compose.ui.unit.dp
 import vasuki.sevameds.R
 import vasuki.sevameds.model.ManufacturerBatch
 import vasuki.sevameds.ui.components.StatusPill
-import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
+import vasuki.sevameds.ui.theme.CardTitleStyle
+import vasuki.sevameds.ui.theme.StatusTone
 
 @Composable
 internal fun InventoryScreen(batches: List<ManufacturerBatch>, onListBatch: () -> Unit) {
@@ -65,7 +66,6 @@ internal fun InventoryScreen(batches: List<ManufacturerBatch>, onListBatch: () -
 
 @Composable
 internal fun BatchCard(batch: ManufacturerBatch) {
-    val palette = SevaMedsThemeTokens.palette
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         shape = MaterialTheme.shapes.large
@@ -78,7 +78,7 @@ internal fun BatchCard(batch: ManufacturerBatch) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = batch.medicine,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = CardTitleStyle,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -89,7 +89,7 @@ internal fun BatchCard(batch: ManufacturerBatch) {
                 }
                 StatusPill(
                     text = batch.status,
-                    color = if (batch.status == "Needs verification") palette.warning else palette.verified
+                    tone = if (batch.status == "Needs verification") StatusTone.Warning else StatusTone.Verified
                 )
             }
             Text(

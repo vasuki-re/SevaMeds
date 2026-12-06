@@ -50,6 +50,9 @@ import vasuki.sevameds.model.PhotoEvidence
 import vasuki.sevameds.model.SupplyOrder
 import vasuki.sevameds.model.UserRole
 import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
+import vasuki.sevameds.ui.theme.CardTitleStyle
+import vasuki.sevameds.ui.theme.StatusTone
+import vasuki.sevameds.ui.theme.colors
 
 @Composable
 fun SupplyOrderCard(
@@ -82,7 +85,7 @@ fun SupplyOrderCard(
                 ) {
                     Text(
                         text = order.medicine,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = CardTitleStyle,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     val partnerLine = if (viewerRole == UserRole.NGO) {
@@ -215,12 +218,13 @@ fun CustodyAuditSheet(
 ) {
     val palette = SevaMedsThemeTokens.palette
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val integrityColor = when (order.integrityStatus) {
-        IntegrityStatus.CHAIN_VERIFIED -> palette.verified
-        IntegrityStatus.MISMATCH_FLAGGED -> MaterialTheme.colorScheme.error
-        IntegrityStatus.DISPATCH_SEALED -> MaterialTheme.colorScheme.primary
-        IntegrityStatus.PENDING_DISPATCH -> palette.warning
+    val integrityTone = when (order.integrityStatus) {
+        IntegrityStatus.CHAIN_VERIFIED -> StatusTone.Verified
+        IntegrityStatus.MISMATCH_FLAGGED -> StatusTone.Error
+        IntegrityStatus.DISPATCH_SEALED -> StatusTone.Primary
+        IntegrityStatus.PENDING_DISPATCH -> StatusTone.Warning
     }
+    val integrityColors = integrityTone.colors()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -251,7 +255,8 @@ fun CustodyAuditSheet(
             CustodyStepIndicator(stage = order.stage)
 
             Surface(
-                color = integrityColor.copy(alpha = 0.1f),
+                color = integrityColors.container,
+                contentColor = integrityColors.content,
                 shape = MaterialTheme.shapes.medium
             ) {
                 Row(
@@ -269,13 +274,13 @@ fun CustodyAuditSheet(
                             }
                         ),
                         contentDescription = null,
-                        tint = integrityColor,
+                        tint = integrityColors.content,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
                         text = order.integrityStatus.label,
-                        color = integrityColor,
+                        color = integrityColors.content,
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
@@ -411,15 +416,22 @@ private fun AuditDetailLine(label: String, value: String) {
 
 @Composable
 private fun CustodyStatusBadge(text: String, color: Color) {
+    val tone = when {
+        color == SevaMedsThemeTokens.palette.warning -> StatusTone.Warning
+        color == SevaMedsThemeTokens.palette.verified -> StatusTone.Verified
+        color == MaterialTheme.colorScheme.error -> StatusTone.Error
+        else -> StatusTone.Primary
+    }
+    val statusColors = tone.colors()
     Surface(
-        color = color.copy(alpha = 0.12f),
+        color = statusColors.container,
+        contentColor = statusColors.content,
         shape = MaterialTheme.shapes.small
     ) {
         Text(
             text = text,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = color,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold
         )
     }

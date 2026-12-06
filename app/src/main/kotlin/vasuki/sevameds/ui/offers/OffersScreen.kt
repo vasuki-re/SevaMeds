@@ -33,7 +33,8 @@ import vasuki.sevameds.R
 import vasuki.sevameds.model.MedicineOffer
 import vasuki.sevameds.ui.components.EmptyState
 import vasuki.sevameds.ui.components.StatusPill
-import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
+import vasuki.sevameds.ui.theme.CardTitleStyle
+import vasuki.sevameds.ui.theme.StatusTone
 
 @Composable
 internal fun OffersScreen(offers: List<MedicineOffer>, onRequest: (MedicineOffer) -> Unit) {
@@ -89,7 +90,6 @@ internal fun OffersScreen(offers: List<MedicineOffer>, onRequest: (MedicineOffer
 
 @Composable
 internal fun OfferCard(offer: MedicineOffer, onRequest: () -> Unit) {
-    val palette = SevaMedsThemeTokens.palette
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         shape = MaterialTheme.shapes.large
@@ -102,7 +102,7 @@ internal fun OfferCard(offer: MedicineOffer, onRequest: () -> Unit) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = "${offer.name} ${offer.strength}".trim(),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = CardTitleStyle,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -113,7 +113,7 @@ internal fun OfferCard(offer: MedicineOffer, onRequest: () -> Unit) {
                 }
                 StatusPill(
                     text = "${offer.daysLeft}d left",
-                    color = if (offer.daysLeft <= 12) palette.warning else MaterialTheme.colorScheme.primary
+                    tone = if (offer.daysLeft <= 12) StatusTone.Warning else StatusTone.Primary
                 )
             }
 

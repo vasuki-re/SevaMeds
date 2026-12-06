@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import vasuki.sevameds.ui.theme.CardTitleStyle
 
 @Composable
 internal fun EmptyState() {
@@ -26,9 +27,9 @@ internal fun EmptyState() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
+            AppHeading(
                 text = "No matching offers",
-                style = MaterialTheme.typography.titleMedium,
+                style = CardTitleStyle,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(

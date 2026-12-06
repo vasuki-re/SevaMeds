@@ -15,4 +15,12 @@ internal object SevaMedsColors {
     val WarningDark = Color(0xFFFFBA47)
     val Verified = Color(0xFF256C43)
     val VerifiedDark = Color(0xFF91D5A7)
+    val WarningContainer = Color(0xFFFFDEA6)
+    val OnWarningContainer = Color(0xFF291800)
+    val WarningContainerDark = Color(0xFF604000)
+    val OnWarningContainerDark = Color(0xFFFFDEA6)
+    val VerifiedContainer = Color(0xFFB9F0CB)
+    val OnVerifiedContainer = Color(0xFF00210F)
+    val VerifiedContainerDark = Color(0xFF0B5130)
+    val OnVerifiedContainerDark = Color(0xFFB9F0CB)
 }

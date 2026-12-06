@@ -112,7 +112,7 @@ private fun EmptyOrdersState(filter: String) {
         ) {
             Text(
                 text = "No $filter orders",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(

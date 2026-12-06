@@ -58,6 +58,7 @@ import vasuki.sevameds.R
 import vasuki.sevameds.model.DemoCredentials
 import vasuki.sevameds.model.LoginFormState
 import vasuki.sevameds.model.UserRole
+import vasuki.sevameds.ui.components.AppHeading
 
 data class RoleLoginCopy(
     val portalTitle: String,
@@ -113,10 +114,9 @@ fun RoleLoginScaffold(
                     }
                 },
                 title = {
-                    Text(
+                    AppHeading(
                         text = copy.portalTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.headlineSmall,
                     )
                 }
             )

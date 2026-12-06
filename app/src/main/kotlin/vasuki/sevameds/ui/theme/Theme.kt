@@ -14,10 +14,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 @Immutable
-data class SevaMedsPalette(val warning: Color, val verified: Color)
+data class SevaMedsPalette(
+    val warning: Color,
+    val verified: Color,
+    val warningContainer: Color,
+    val onWarningContainer: Color,
+    val verifiedContainer: Color,
+    val onVerifiedContainer: Color
+)
 
-private val LightPalette = SevaMedsPalette(SevaMedsColors.Warning, SevaMedsColors.Verified)
-private val DarkPalette = SevaMedsPalette(SevaMedsColors.WarningDark, SevaMedsColors.VerifiedDark)
+private val LightPalette = SevaMedsPalette(
+    SevaMedsColors.Warning, SevaMedsColors.Verified,
+    SevaMedsColors.WarningContainer, SevaMedsColors.OnWarningContainer,
+    SevaMedsColors.VerifiedContainer, SevaMedsColors.OnVerifiedContainer
+)
+private val DarkPalette = SevaMedsPalette(
+    SevaMedsColors.WarningDark, SevaMedsColors.VerifiedDark,
+    SevaMedsColors.WarningContainerDark, SevaMedsColors.OnWarningContainerDark,
+    SevaMedsColors.VerifiedContainerDark, SevaMedsColors.OnVerifiedContainerDark
+)
 private val LocalSevaMedsPalette = staticCompositionLocalOf { LightPalette }
 
 object SevaMedsThemeTokens {
