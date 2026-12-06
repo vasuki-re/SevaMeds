@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -45,12 +43,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -61,12 +58,9 @@ import vasuki.sevameds.R
 import vasuki.sevameds.model.DemoCredentials
 import vasuki.sevameds.model.LoginFormState
 import vasuki.sevameds.model.UserRole
-import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
 
 data class RoleLoginCopy(
     val portalTitle: String,
-    val badgeLabel: String,
-    val headline: String,
     val subtitle: String,
     val emailLabel: String,
     val emailPlaceholder: String,
@@ -78,9 +72,6 @@ data class RoleLoginCopy(
 @Composable
 fun RoleLoginScaffold(
     copy: RoleLoginCopy,
-    accentColor: Color,
-    onAccentColor: Color,
-    containerTint: Color,
     formState: LoginFormState,
     demoCredentials: DemoCredentials,
     snackbarHostState: SnackbarHostState,
@@ -93,7 +84,6 @@ fun RoleLoginScaffold(
     onSwitchPortal: (UserRole) -> Unit,
     onResetPassword: (String) -> Unit
 ) {
-    val palette = SevaMedsThemeTokens.palette
     val focusManager = LocalFocusManager.current
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -141,37 +131,12 @@ fun RoleLoginScaffold(
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Surface(
-                color = containerTint,
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text(
-                    text = copy.badgeLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = accentColor,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = copy.headline,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = copy.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.mutedText
-                )
-            }
+            Text(copy.subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             if (formState.formError != null) {
                 Surface(
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = MaterialTheme.shapes.medium,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -189,7 +154,7 @@ fun RoleLoginScaffold(
                             OutlinedButton(
                                 onClick = { onSwitchPortal(mismatchRole) },
                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                shape = RoundedCornerShape(12.dp)
+                                shape = MaterialTheme.shapes.medium
                             ) {
                                 Text("Go to ${mismatchRole.label.lowercase()} sign in")
                             }
@@ -199,10 +164,10 @@ fun RoleLoginScaffold(
             }
 
             val textFieldColors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = accentColor,
-                focusedLabelColor = accentColor,
-                cursorColor = accentColor,
-                unfocusedBorderColor = palette.subtleDivider
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                focusedLabelColor = MaterialTheme.colorScheme.primary,
+                cursorColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline
             )
 
             OutlinedTextField(
@@ -226,7 +191,7 @@ fun RoleLoginScaffold(
                 keyboardActions = KeyboardActions(
                     onNext = { focusManager.moveFocus(FocusDirection.Down) }
                 ),
-                shape = RoundedCornerShape(14.dp),
+                shape = MaterialTheme.shapes.medium,
                 colors = textFieldColors
             )
 
@@ -280,7 +245,7 @@ fun RoleLoginScaffold(
                         onSubmit()
                     }
                 ),
-                shape = RoundedCornerShape(14.dp),
+                shape = MaterialTheme.shapes.medium,
                 colors = textFieldColors
             )
 
@@ -295,7 +260,7 @@ fun RoleLoginScaffold(
                 ) {
                     Text(
                         text = "Forgot password?",
-                        color = accentColor,
+                        color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -310,17 +275,13 @@ fun RoleLoginScaffold(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = accentColor,
-                    contentColor = onAccentColor
-                )
+                shape = MaterialTheme.shapes.medium
             ) {
                 if (formState.isSubmitting) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
-                        color = onAccentColor
+                        color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -337,54 +298,18 @@ fun RoleLoginScaffold(
                 }
             }
 
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, palette.subtleDivider),
-                modifier = Modifier.fillMaxWidth()
+            TextButton(
+                onClick = onFillDemo,
+                enabled = !formState.isSubmitting,
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Demo account (${demoCredentials.organisationName})",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Email: ${demoCredentials.email}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.mutedText
-                    )
-                    Text(
-                        text = "Password: ${demoCredentials.password}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.mutedText
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    OutlinedButton(
-                        onClick = onFillDemo,
-                        enabled = !formState.isSubmitting,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            text = "Fill demo credentials",
-                            color = accentColor,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+                Text(stringResource(R.string.use_demo_account, demoCredentials.organisationName))
             }
 
             Text(
                 text = copy.regulatoryNote,
                 style = MaterialTheme.typography.bodySmall,
-                color = palette.mutedText,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 16.dp)
             )
         }
@@ -393,7 +318,6 @@ fun RoleLoginScaffold(
     if (showResetDialog) {
         ForgotPasswordDialog(
             initialEmail = formState.email,
-            accentColor = accentColor,
             onDismiss = { showResetDialog = false },
             onSend = { emailToReset ->
                 showResetDialog = false
@@ -406,7 +330,6 @@ fun RoleLoginScaffold(
 @Composable
 private fun ForgotPasswordDialog(
     initialEmail: String,
-    accentColor: Color,
     onDismiss: () -> Unit,
     onSend: (String) -> Unit
 ) {
@@ -432,7 +355,7 @@ private fun ForgotPasswordDialog(
             Button(
                 onClick = { onSend(resetEmail) },
                 enabled = resetEmail.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = accentColor)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
                 Text("Send reset link")
             }

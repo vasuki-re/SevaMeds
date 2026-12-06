@@ -2,10 +2,11 @@ package vasuki.sevameds.ui.auth
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import vasuki.sevameds.R
 import vasuki.sevameds.model.DemoCredentials
 import vasuki.sevameds.model.LoginFormState
 import vasuki.sevameds.model.UserRole
-import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
 
 @Composable
 fun ManufacturerLoginScreen(
@@ -21,23 +22,17 @@ fun ManufacturerLoginScreen(
     onSwitchPortal: (UserRole) -> Unit,
     onResetPassword: (String) -> Unit
 ) {
-    val palette = SevaMedsThemeTokens.palette
     val copy = RoleLoginCopy(
-        portalTitle = "Manufacturer sign in",
-        badgeLabel = "Manufacturer portal",
-        headline = "Sign in to list eligible batches",
-        subtitle = "Use your verified manufacturer email and password.",
+        portalTitle = stringResource(R.string.manufacturer_sign_in),
+        subtitle = stringResource(R.string.manufacturer_sign_in_description),
         emailLabel = "Manufacturer email",
         emailPlaceholder = "ops@kaveripharma.com",
-        submitButtonText = "Sign in to manufacturer portal",
+        submitButtonText = stringResource(R.string.sign_in),
         regulatoryNote = "Batches must be sealed and within 1-14 days of expiry before review."
     )
 
     RoleLoginScaffold(
         copy = copy,
-        accentColor = palette.manufacturerAccent,
-        onAccentColor = palette.onManufacturerAccent,
-        containerTint = palette.manufacturerContainer,
         formState = formState,
         demoCredentials = demoCredentials,
         snackbarHostState = snackbarHostState,

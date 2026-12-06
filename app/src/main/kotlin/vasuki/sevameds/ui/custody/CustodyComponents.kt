@@ -1,12 +1,8 @@
 package vasuki.sevameds.ui.custody
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,11 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,10 +36,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import vasuki.sevameds.R
 import vasuki.sevameds.model.CustodyStage
 import vasuki.sevameds.model.IntegrityStatus
@@ -54,15 +50,11 @@ import vasuki.sevameds.model.PhotoEvidence
 import vasuki.sevameds.model.SupplyOrder
 import vasuki.sevameds.model.UserRole
 import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun SupplyOrderCard(
     order: SupplyOrder,
     viewerRole: UserRole,
-    loadBitmap: suspend (String?) -> Bitmap?,
     onCaptureDispatch: () -> Unit,
     onCaptureReceipt: () -> Unit,
     onInspectAudit: () -> Unit
@@ -70,23 +62,22 @@ fun SupplyOrderCard(
     val palette = SevaMedsThemeTokens.palette
     val statusColor = when (order.stage) {
         CustodyStage.DISPATCH_PROOF_PENDING -> palette.warning
-        CustodyStage.IN_TRANSIT_VERIFIED -> palette.manufacturerAccent
+        CustodyStage.IN_TRANSIT_VERIFIED -> MaterialTheme.colorScheme.primary
         CustodyStage.DELIVERY_VERIFIED -> palette.verified
         CustodyStage.DISPUTED -> MaterialTheme.colorScheme.error
     }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, palette.subtleDivider)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = MaterialTheme.shapes.large
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.Top) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
@@ -102,69 +93,15 @@ fun SupplyOrderCard(
                     Text(
                         text = partnerLine,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = palette.mutedText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = "${order.batchCode} · Exp ${order.expiry}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = palette.mutedText
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(Modifier.width(8.dp))
                 CustodyStatusBadge(text = order.stage.label, color = statusColor)
-            }
-
-            CustodyStepIndicator(stage = order.stage)
-
-            if (order.dispatchProof != null || order.receiptProof != null) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onInspectAudit)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        order.dispatchProof?.let { proof ->
-                            CompactEvidenceItem(
-                                label = "Dispatch",
-                                status = "Locked",
-                                proof = proof,
-                                accent = palette.manufacturerAccent,
-                                loadBitmap = loadBitmap,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        order.receiptProof?.let { proof ->
-                            CompactEvidenceItem(
-                                label = "Receipt",
-                                status = if (order.stage == CustodyStage.DISPUTED) "Flagged" else "Verified",
-                                proof = proof,
-                                accent = if (order.stage == CustodyStage.DISPUTED) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    palette.verified
-                                },
-                                loadBitmap = loadBitmap,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Icon(
-                            painter = painterResource(R.drawable.ic_chevron_right),
-                            contentDescription = "Inspect audit trail",
-                            tint = palette.mutedText,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
             }
 
             when {
@@ -175,11 +112,7 @@ fun SupplyOrderCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.manufacturerAccent,
-                            contentColor = palette.onManufacturerAccent
-                        )
+                        shape = MaterialTheme.shapes.medium
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_qr_scanner),
@@ -187,7 +120,7 @@ fun SupplyOrderCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Scan seal & dispatch photo", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.capture_dispatch), style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 viewerRole == UserRole.NGO &&
@@ -197,11 +130,7 @@ fun SupplyOrderCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.ngoAccent,
-                            contentColor = palette.onNgoAccent
-                        )
+                        shape = MaterialTheme.shapes.medium
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_qr_scanner),
@@ -209,7 +138,7 @@ fun SupplyOrderCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Scan seal & receipt photo", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.capture_receipt), style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 else -> {
@@ -243,19 +172,15 @@ fun SupplyOrderCard(
                         Text(
                             text = infoLine,
                             style = MaterialTheme.typography.bodySmall,
-                            color = palette.mutedText,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
-                        if (order.dispatchProof != null) {
-                            TextButton(
-                                onClick = onInspectAudit,
-                                modifier = Modifier.heightIn(min = 36.dp)
-                            ) {
-                                Text("Audit", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
+
                     }
                 }
+            }
+            TextButton(onClick = onInspectAudit, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.view_audit))
             }
         }
     }
@@ -263,158 +188,21 @@ fun SupplyOrderCard(
 
 @Composable
 private fun CustodyStepIndicator(stage: CustodyStage) {
-    val palette = SevaMedsThemeTokens.palette
-    val stepTwoComplete = stage != CustodyStage.DISPATCH_PROOF_PENDING
-    val stepThreeComplete = stage == CustodyStage.DELIVERY_VERIFIED
-    val stepThreeFlagged = stage == CustodyStage.DISPUTED
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        StepNode(
-            label = "Requested",
-            completed = true,
-            flagged = false,
-            accent = palette.ngoAccent
-        )
-        StepConnector(
-            active = stepTwoComplete,
-            accent = palette.manufacturerAccent
-        )
-        StepNode(
-            label = "Dispatched",
-            completed = stepTwoComplete,
-            flagged = false,
-            accent = palette.manufacturerAccent
-        )
-        StepConnector(
-            active = stepThreeComplete || stepThreeFlagged,
-            accent = if (stepThreeFlagged) MaterialTheme.colorScheme.error else palette.verified
-        )
-        StepNode(
-            label = if (stepThreeFlagged) "Flagged" else "Verified",
-            completed = stepThreeComplete,
-            flagged = stepThreeFlagged,
-            accent = if (stepThreeFlagged) MaterialTheme.colorScheme.error else palette.verified
-        )
-    }
-}
-
-@Composable
-private fun StepNode(
-    label: String,
-    completed: Boolean,
-    flagged: Boolean,
-    accent: Color
-) {
-    val palette = SevaMedsThemeTokens.palette
-    val dotColor = when {
-        flagged || completed -> accent
-        else -> palette.subtleDivider
-    }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(dotColor)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.request_recorded), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(if (stage == CustodyStage.DISPATCH_PROOF_PENDING) R.string.dispatch_pending else R.string.dispatch_recorded),
+            style = MaterialTheme.typography.bodyMedium
         )
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (completed || flagged) MaterialTheme.colorScheme.onSurface else palette.mutedText,
-            fontWeight = if (completed || flagged) FontWeight.SemiBold else FontWeight.Normal
+            stringResource(when (stage) {
+                CustodyStage.DISPUTED -> R.string.delivery_flagged
+                CustodyStage.DELIVERY_VERIFIED -> R.string.delivery_verified
+                else -> R.string.delivery_pending
+            }),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (stage == CustodyStage.DISPUTED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
         )
-    }
-}
-
-@Composable
-private fun androidx.compose.foundation.layout.RowScope.StepConnector(
-    active: Boolean,
-    accent: Color
-) {
-    val palette = SevaMedsThemeTokens.palette
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .padding(horizontal = 6.dp)
-            .height(2.dp)
-            .clip(CircleShape)
-            .background(if (active) accent.copy(alpha = 0.55f) else palette.subtleDivider)
-    )
-}
-
-@Composable
-private fun CompactEvidenceItem(
-    label: String,
-    status: String,
-    proof: PhotoEvidence,
-    accent: Color,
-    loadBitmap: suspend (String?) -> Bitmap?,
-    modifier: Modifier = Modifier
-) {
-    val palette = SevaMedsThemeTokens.palette
-    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = proof.photoUri) {
-        value = loadBitmap(proof.photoUri)
-    }
-
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap!!.asImageBitmap(),
-                contentDescription = "$label photo by ${proof.capturedByOrg}",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
-            )
-        } else {
-            Surface(
-                color = accent.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_shield_check),
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = status,
-                style = MaterialTheme.typography.labelSmall,
-                color = accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = proof.capturedByOrg,
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.mutedText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
     }
 }
 
@@ -430,7 +218,7 @@ fun CustodyAuditSheet(
     val integrityColor = when (order.integrityStatus) {
         IntegrityStatus.CHAIN_VERIFIED -> palette.verified
         IntegrityStatus.MISMATCH_FLAGGED -> MaterialTheme.colorScheme.error
-        IntegrityStatus.DISPATCH_SEALED -> palette.manufacturerAccent
+        IntegrityStatus.DISPATCH_SEALED -> MaterialTheme.colorScheme.primary
         IntegrityStatus.PENDING_DISPATCH -> palette.warning
     }
 
@@ -456,13 +244,15 @@ fun CustodyAuditSheet(
                 Text(
                     text = "${order.medicine} · ${order.batchCode} · ${order.quantity} packs",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = palette.mutedText
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
+            CustodyStepIndicator(stage = order.stage)
+
             Surface(
                 color = integrityColor.copy(alpha = 0.1f),
-                shape = RoundedCornerShape(12.dp)
+                shape = MaterialTheme.shapes.medium
             ) {
                 Row(
                     modifier = Modifier
@@ -495,13 +285,13 @@ fun CustodyAuditSheet(
                 AuditProofSection(
                     heading = "1. Manufacturer dispatch proof",
                     proof = proof,
-                    accent = palette.manufacturerAccent,
+                    accent = MaterialTheme.colorScheme.primary,
                     loadBitmap = loadBitmap
                 )
             }
 
             if (order.receiptProof != null) {
-                HorizontalDivider(color = palette.subtleDivider)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 AuditProofSection(
                     heading = "2. NGO receipt proof",
                     proof = order.receiptProof,
@@ -515,12 +305,12 @@ fun CustodyAuditSheet(
             } else {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = MaterialTheme.shapes.medium
                 ) {
                     Text(
                         text = "2. NGO receipt photo pending upload on delivery.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = palette.mutedText,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(14.dp)
@@ -547,7 +337,6 @@ private fun AuditProofSection(
     accent: Color,
     loadBitmap: suspend (String?) -> Bitmap?
 ) {
-    val palette = SevaMedsThemeTokens.palette
     val bitmap by produceState<Bitmap?>(initialValue = null, key1 = proof.photoUri) {
         value = loadBitmap(proof.photoUri)
     }
@@ -568,7 +357,7 @@ private fun AuditProofSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(160.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(MaterialTheme.shapes.medium)
             )
         }
         AuditDetailLine("Organisation", proof.capturedByOrg)
@@ -579,13 +368,13 @@ private fun AuditProofSection(
         AuditDetailLine("Condition", if (proof.sealIntact) "Sealed & matched" else "Issue flagged")
         Surface(
             color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(8.dp)
+            shape = MaterialTheme.shapes.small
         ) {
             Text(
                 text = "SHA-256  ${proof.sha256Digest}",
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = palette.mutedText,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -599,7 +388,6 @@ private fun AuditProofSection(
 
 @Composable
 private fun AuditDetailLine(label: String, value: String) {
-    val palette = SevaMedsThemeTokens.palette
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -608,7 +396,7 @@ private fun AuditDetailLine(label: String, value: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = palette.mutedText,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(92.dp)
         )
         Text(
@@ -625,7 +413,7 @@ private fun AuditDetailLine(label: String, value: String) {
 private fun CustodyStatusBadge(text: String, color: Color) {
     Surface(
         color = color.copy(alpha = 0.12f),
-        shape = RoundedCornerShape(8.dp)
+        shape = MaterialTheme.shapes.small
     ) {
         Text(
             text = text,

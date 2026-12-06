@@ -2,10 +2,11 @@ package vasuki.sevameds.ui.auth
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import vasuki.sevameds.R
 import vasuki.sevameds.model.DemoCredentials
 import vasuki.sevameds.model.LoginFormState
 import vasuki.sevameds.model.UserRole
-import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
 
 @Composable
 fun NgoLoginScreen(
@@ -21,23 +22,17 @@ fun NgoLoginScreen(
     onSwitchPortal: (UserRole) -> Unit,
     onResetPassword: (String) -> Unit
 ) {
-    val palette = SevaMedsThemeTokens.palette
     val copy = RoleLoginCopy(
-        portalTitle = "NGO partner sign in",
-        badgeLabel = "NGO portal",
-        headline = "Sign in to request medicine",
-        subtitle = "Use your verified clinic or NGO account email and password.",
+        portalTitle = stringResource(R.string.ngo_sign_in),
+        subtitle = stringResource(R.string.ngo_sign_in_description),
         emailLabel = "NGO email",
         emailPlaceholder = "sahara@sevameds.org",
-        submitButtonText = "Sign in to NGO portal",
+        submitButtonText = stringResource(R.string.sign_in),
         regulatoryNote = "Only verified NGO partners can request near-expiry sealed batches."
     )
 
     RoleLoginScaffold(
         copy = copy,
-        accentColor = palette.ngoAccent,
-        onAccentColor = palette.onNgoAccent,
-        containerTint = palette.ngoContainer,
         formState = formState,
         demoCredentials = demoCredentials,
         snackbarHostState = snackbarHostState,
