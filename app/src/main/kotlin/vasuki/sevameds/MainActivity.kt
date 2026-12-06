@@ -7,6 +7,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +51,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,6 +61,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,11 +74,14 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import vasuki.sevameds.model.CustodyStage
@@ -92,14 +100,36 @@ import vasuki.sevameds.ui.custody.SupplyOrderCard
 import vasuki.sevameds.ui.supply.SupplyViewModel
 import vasuki.sevameds.ui.theme.SevaMedsThemeTokens
 import vasuki.sevameds.ui.theme.SevamedsTheme
+import vasuki.sevameds.ui.theme.ThemePreference
+import vasuki.sevameds.ui.theme.ThemeSettingsError
+import vasuki.sevameds.ui.theme.ThemeSettingsViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            SevamedsTheme {
-                SevaMedsApp()
+            val settingsViewModel: ThemeSettingsViewModel = viewModel()
+            val settings by settingsViewModel.state.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = (settings.preference ?: ThemePreference.AUTO).isDark(systemDark)
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
+            }
+            SevamedsTheme(darkTheme = darkTheme) {
+                if (settings.preference != null) {
+                    SevaMedsApp(
+                        themePreference = settings.preference ?: ThemePreference.AUTO,
+                        onThemeChange = settingsViewModel::select,
+                        themeError = settings.error,
+                        onThemeErrorShown = settingsViewModel::clearError
+                    )
+                } else {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
+                }
             }
         }
     }
@@ -107,12 +137,28 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SevaMedsApp(
+    themePreference: ThemePreference,
+    onThemeChange: (ThemePreference) -> Unit,
+    themeError: ThemeSettingsError?,
+    onThemeErrorShown: () -> Unit,
     authViewModel: AuthViewModel = viewModel(),
     supplyViewModel: SupplyViewModel = viewModel()
 ) {
     val authState by authViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val session = authState.session
+    val themeErrorMessage = when (themeError) {
+        ThemeSettingsError.LOAD -> stringResource(R.string.theme_load_error)
+        ThemeSettingsError.SAVE -> stringResource(R.string.theme_save_error)
+        null -> null
+    }
+
+    LaunchedEffect(themeError) {
+        if (themeErrorMessage != null) {
+            snackbarHostState.showSnackbar(themeErrorMessage)
+            onThemeErrorShown()
+        }
+    }
 
     LaunchedEffect(authState.statusMessage) {
         val message = authState.statusMessage ?: return@LaunchedEffect
@@ -160,6 +206,8 @@ private fun SevaMedsApp(
         account = session.account,
         supplyViewModel = supplyViewModel,
         snackbarHostState = snackbarHostState,
+        themePreference = themePreference,
+        onThemeChange = onThemeChange,
         onSignOut = authViewModel::signOut
     )
 }
@@ -169,6 +217,8 @@ private fun AuthenticatedApp(
     account: OrganisationAccount,
     supplyViewModel: SupplyViewModel,
     snackbarHostState: SnackbarHostState,
+    themePreference: ThemePreference,
+    onThemeChange: (ThemePreference) -> Unit,
     onSignOut: () -> Unit
 ) {
     val palette = SevaMedsThemeTokens.palette
@@ -308,7 +358,12 @@ private fun AuthenticatedApp(
                     onCaptureReceipt = supplyViewModel::openReceiptCapture,
                     onInspectAudit = supplyViewModel::openAuditDialog
                 )
-                else -> AccountScreen(account = account, onSignOut = onSignOut)
+                else -> AccountScreen(
+                    account = account,
+                    themePreference = themePreference,
+                    onThemeChange = onThemeChange,
+                    onSignOut = onSignOut
+                )
             }
         }
     }
@@ -954,7 +1009,13 @@ private fun EmptyOrdersState(filter: String) {
 }
 
 @Composable
-private fun AccountScreen(account: OrganisationAccount, onSignOut: () -> Unit) {
+private fun AccountScreen(
+    account: OrganisationAccount,
+    themePreference: ThemePreference,
+    onThemeChange: (ThemePreference) -> Unit,
+    onSignOut: () -> Unit
+) {
+    var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     val palette = SevaMedsThemeTokens.palette
     val accent = if (account.role == UserRole.NGO) palette.ngoAccent else palette.manufacturerAccent
     val cardContainer = if (account.role == UserRole.NGO) palette.ngoContainer else palette.manufacturerContainer
@@ -1019,6 +1080,38 @@ private fun AccountScreen(account: OrganisationAccount, onSignOut: () -> Unit) {
             }
         }
         item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Surface(
+                    onClick = { showThemeDialog = true },
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, palette.subtleDivider)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.theme_setting),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = themePreference.label(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+        item {
             OutlinedButton(
                 onClick = onSignOut,
                 modifier = Modifier
@@ -1031,7 +1124,58 @@ private fun AccountScreen(account: OrganisationAccount, onSignOut: () -> Unit) {
             }
         }
     }
+    if (showThemeDialog) {
+        AlertDialog(
+            onDismissRequest = { showThemeDialog = false },
+            title = { Text(stringResource(R.string.theme_setting)) },
+            text = {
+                Column(Modifier.selectableGroup()) {
+                    ThemePreference.entries.forEach { preference ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .selectable(
+                                    selected = preference == themePreference,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        onThemeChange(preference)
+                                        showThemeDialog = false
+                                    }
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = preference == themePreference, onClick = null)
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text(preference.label())
+                                if (preference == ThemePreference.AUTO) {
+                                    Text(
+                                        stringResource(R.string.theme_auto_description),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showThemeDialog = false }) {
+                    Text(stringResource(R.string.theme_cancel))
+                }
+            }
+        )
+    }
 }
+
+@Composable
+private fun ThemePreference.label(): String = stringResource(
+    when (this) {
+        ThemePreference.AUTO -> R.string.theme_auto
+        ThemePreference.LIGHT -> R.string.theme_light
+        ThemePreference.DARK -> R.string.theme_dark
+    }
+)
 
 @Composable
 private fun SettingRow(title: String, value: String, valueColor: Color) {

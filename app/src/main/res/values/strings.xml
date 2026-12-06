@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">SevaMeds</string>
+    <string name="settings_title">Settings</string>
+    <string name="theme_setting">Theme</string>
+    <string name="theme_auto">Auto</string>
+    <string name="theme_auto_description">Follows device settings</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_cancel">Cancel</string>
+    <string name="theme_save_error">Couldn?t save theme. Try again.</string>
+    <string name="theme_load_error">Couldn?t load theme settings.</string>
 </resources>
